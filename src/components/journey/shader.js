@@ -1,6 +1,9 @@
 // Fragment shader of the stage: photo layers of the cloud sea, atmosphere, orbit and night.
-// //@G0..//@G3 are replaced at runtime with the generated tuft instances (see engine tuftCode()).
-export const STAGE_FS = String.raw`#ifdef GL_FRAGMENT_PRECISION_HIGH
+// //@G0..//@G3 are replaced at runtime with the tuft instances, //@U with their uniforms and //@X with the
+// extensions/defines of the chosen form (see engine fsFull()). With TUFT_GRAD the tuft lookups take explicit
+// gradients, so the compiler can really skip the tufts a pixel does not touch inside a loop.
+export const STAGE_FS = String.raw`//@X
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
@@ -22,6 +25,7 @@ uniform vec4 uAsc;
 uniform vec4 uLook;
 uniform vec4 uNight;
 uniform vec4 uMoon;
+//@U
 const vec2 TEX = vec2(2400.0, 896.0);
 const vec2 ATL = vec2(2048.0, 1024.0);
 const float YH = 90.0;
@@ -60,19 +64,27 @@ void puff(vec2 pb, vec2 w, float bd, vec3 sel, float anc, float seed, float ligh
   float ae = clamp((a - e) / (1.0 - e), 0.0, 1.0);
   over2(texture2D(uPuff, ub).rgb, a, ae, texture2D(uDeck, ub).rgb, m2.b * 255.0, light);
 }
-void tuft(vec2 p, vec4 I, vec4 R, vec2 sc, float seed, float light, vec3 deck, float bg) {
+#ifdef TUFT_GRAD
+#define ATL_AT(uv) texture2DGradEXT(uAtl, uv, gx / ATL, gy / ATL)
+#define NZ_AT(uv) texture2DGradEXT(uNoise, uv, gx / 896.0, gy / 896.0)
+#else
+#define ATL_AT(uv) texture2D(uAtl, uv)
+#define NZ_AT(uv) nz(uv)
+#endif
+void tuft(vec2 p, vec4 I, vec4 R, vec2 sc, float seed, float light, vec3 deck, float bg, vec4 dp) {
+  vec2 gx = dp.xy * sc, gy = dp.zw * sc;
   float cx = mod(I.x + I.z * uTime + uCam * (I.w - PIV), TEX.x);
   vec2 a = vec2(mod(p.x - cx + 1200.0, TEX.x) - 1200.0, p.y - I.y) * sc;
   if (abs(a.x) > R.z || abs(a.y) > R.w) return;
   float f = 1.0 - inZone(vec2(cx, I.y), HUB, 60.0);
   if (f < 0.003) return;
-  vec4 nb = nz(a / 896.0 + vec2(seed - uTime * 0.011, seed * 1.7 + uTime * 0.006));
+  vec4 nb = NZ_AT(a / 896.0 + vec2(seed - uTime * 0.011, seed * 1.7 + uTime * 0.006));
   vec2 ua = (R.xy + a + (nb.rg - 0.5) * 9.6 * I.w * uFx) / ATL;
-  float al = texture2D(uAtl, ua + vec2(0.5, 0.0)).r * f;
+  float al = ATL_AT(ua + vec2(0.5, 0.0)).r * f;
   if (al < 0.002) return;
   float e = 0.26 * uFx * smoothstep(0.38, 0.72, nb.b);
   float ae = clamp((al - e) / (1.0 - e), 0.0, 1.0);
-  over2(texture2D(uAtl, ua).rgb, al, ae, deck, bg, light);
+  over2(ATL_AT(ua).rgb, al, ae, deck, bg, light);
 }
 vec3 skyAt(vec2 hp) {
   float s = uLay.z;
@@ -105,6 +117,11 @@ vec3 heroAt(vec2 hp) {
   float Ld = lum(deck);
   float veil = 0.42 * smoothstep(92.0, 150.0, Ld) * (1.0 - smoothstep(0.30, 0.82, v));
   float sk = keyOf(Ld, bg) * (1.0 - m2.r);
+#ifdef TUFT_GRAD
+  vec4 dp = vec4(dFdx(p), dFdy(p));
+#else
+  vec4 dp = vec4(0.0);
+#endif
   A0 = m2.g;
   A1 = dense + (1.0 - dense) * max(veil, sk);
   pre0 = deck * light * A0;

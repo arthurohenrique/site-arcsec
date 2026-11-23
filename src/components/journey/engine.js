@@ -42,7 +42,31 @@ export class JourneyEngine {
   tt = 0;
   off = [0, 0, 0];
   SP = [4.8, 7.8, 11.4];
-  q = 1;
+  // Stage budget. The shader costs per pixel, so resolution is traded for a steady frame rate (the clouds are soft:
+  // upscaling down to ~0.6 is hard to see), never above the old ceiling of min(devicePixelRatio, 1.25).
+  // RS = render scale in device pixels per CSS pixel; rsI is picked from the GPU, then tuned by pace().
+  RS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25];
+  rsI = 3;
+  rsMax = 5;
+  bud = { vs: 1 / 60, low: 0, lm: 0, n: 0, nb: 0, slow: 0, t: 0, sum: 0, ok: 0, miss: 0, gs: 0, gn: 0, gms: -1, bad: {} };
+  inT = 0;
+  drawT = 0;
+  legacy = (() => {
+    try {
+      return /[?&]legacy(=|&|$)/.test(window.location.search);
+    } catch (e) {
+      return false;
+    }
+  })();
+  // ?shader=unrolled|loop overrides how the tufts are written into the shader (?legacy defaults to unrolled)
+  shaderForm = (() => {
+    try {
+      const m = /[?&]shader=(unrolled|loop)(?:&|$)/.exec(window.location.search);
+      return m ? m[1] : this.legacy ? 'unrolled' : 'loop';
+    } catch (e) {
+      return 'loop';
+    }
+  })();
   yt = 0;
   ys = 0;
   dir = 1;
@@ -134,8 +158,10 @@ export class JourneyEngine {
   FS = STAGE_FS;
   SPR = STAGE_SPR;
   INST = STAGE_INST;
-  tuftCode() {
-    const f = (v) => v.toFixed(3), NL = String.fromCharCode(10);
+  // Tuft instances in drawing order: four depth bands (each composited between two puff layers), sorted by y inside
+  // a band. Values are rounded to 3 decimals, as they always were when written into the shader source.
+  tufts() {
+    const r = (v) => Math.round(v * 1000) / 1000;
     const G = [[], [], [], []];
     this.INST.forEach((t, i) => {
       const g = t[1] < 509 ? 0 : t[1] < 703 ? 1 : t[1] < 767 ? 2 : 3;
@@ -143,25 +169,54 @@ export class JourneyEngine {
     });
     return G.map((list) => {
       list.sort((a, b) => a[0][1] - b[0][1]);
+      return list.map(([t, i]) => {
+        const sp = this.SPR[t[2]], d = (t[1] - 90) / 806, sc = 1.6 / t[4];
+        // hh: half height of the tuft on screen (plus a margin), only used to skip it on rows it cannot touch
+        return { I: [t[0], t[1], 15 * d, d].map(r), R: sp.map(r), S: [t[3] * sc, sc, i * 1.37 + 0.5].map(r), hh: sp[3] / sc + 12 };
+      });
+    });
+  }
+  // Two ways to write the tufts into the shader, same math and same drawing order. Both group a band's tufts in
+  // chunks of 6 behind a row test (a pixel only pays for the tufts that can reach its row).
+  //  - loop (default): instances in uniform arrays, a short loop per chunk, and the tuft lookups with explicit
+  //    gradients (TUFT_GRAD), which lets the compiler really branch around tufts inside the loop. Measured on an
+  //    integrated Intel GPU (ANGLE/Direct3D 11): compiles in ~4 s instead of 25-40 s, same GPU time per frame,
+  //    renders within 6/255 of the unrolled form on <0.01% of the pixels.
+  //  - unrolled: one call per instance with the values written in. Fallback for GPUs without enough fragment
+  //    uniforms or without EXT_shader_texture_lod / OES_standard_derivatives.
+  fsFull(loop) {
+    const f = (v) => v.toFixed(3), NL = String.fromCharCode(10);
+    const G = this.tufts();
+    const n = G.reduce((s, l) => s + l.length, 0);
+    let src = this.FS
+      .replace('//@X', loop ? '#extension GL_EXT_shader_texture_lod : enable' + NL + '#extension GL_OES_standard_derivatives : enable' + NL + '#define TUFT_GRAD' : '')
+      .replace('//@U', loop ? 'uniform vec4 uTI[' + n + '];' + NL + 'uniform vec4 uTR[' + n + '];' + NL + 'uniform vec4 uTS[' + n + '];' : '');
+    let k = 0;
+    G.forEach((list, g) => {
       const out = [];
       for (let c = 0; c < list.length; c += 6) {
         let y0 = 1e9, y1 = -1e9;
-        const calls = list.slice(c, c + 6).map(([t, i]) => {
-          const sp = this.SPR[t[2]], d = (t[1] - 90) / 806, sc = 1.6 / t[4], hh = sp[3] / sc + 12;
-          y0 = Math.min(y0, t[1] - hh);
-          y1 = Math.max(y1, t[1] + hh);
-          return '    tuft(p, vec4(' + f(t[0]) + ', ' + f(t[1]) + ', ' + f(15 * d) + ', ' + f(d) + '), vec4(' + sp.map(f).join(', ') + '), vec2(' + f(t[3] * sc) + ', ' + f(sc) + '), ' + f(i * 1.37 + 0.5) + ', light, deck, bg);';
+        const part = list.slice(c, c + 6);
+        part.forEach((T) => {
+          y0 = Math.min(y0, T.I[1] - T.hh);
+          y1 = Math.max(y1, T.I[1] + T.hh);
         });
-        out.push('  if (p.y > ' + f(y0) + ' && p.y < ' + f(y1) + ') {' + NL + calls.join(NL) + NL + '  }');
+        const body = loop
+          ? '    for (int k = ' + (k + c) + '; k < ' + (k + c + part.length) + '; k++) tuft(p, uTI[k], uTR[k], uTS[k].xy, uTS[k].z, light, deck, bg, dp);'
+          : part.map((T) => '    tuft(p, vec4(' + T.I.map(f).join(', ') + '), vec4(' + T.R.map(f).join(', ') + '), vec2(' + f(T.S[0]) + ', ' + f(T.S[1]) + '), ' + f(T.S[2]) + ', light, deck, bg, dp);').join(NL);
+        out.push('  if (p.y > ' + f(y0) + ' && p.y < ' + f(y1) + ') {' + NL + body + NL + '  }');
       }
-      return out.join(NL);
+      k += list.length;
+      src = src.replace('//@G' + g, out.join(NL));
     });
-  }
-  fsFull() {
-    const c = this.tuftCode();
-    let src = this.FS;
-    for (let g = 0; g < 4; g++) src = src.replace('//@G' + g, c[g]);
     return src;
+  }
+  tuftUniforms(gl, pr) {
+    const all = [].concat(...this.tufts());
+    const pack = (fn) => new Float32Array([].concat(...all.map(fn)));
+    gl.uniform4fv(gl.getUniformLocation(pr, 'uTI'), pack((T) => T.I));
+    gl.uniform4fv(gl.getUniformLocation(pr, 'uTR'), pack((T) => T.R));
+    gl.uniform4fv(gl.getUniformLocation(pr, 'uTS'), pack((T) => T.S.concat([T.hh])));
   }
 
   // ---------------------------------------------------------------- refs
@@ -301,7 +356,10 @@ export class JourneyEngine {
   leader(o, x0, y0, x1, y1) {
     if (!o) return;
     const f = (v) => v.toFixed(1), d = 'M' + f(x0) + ' ' + f(y0) + ' L' + f(x1) + ' ' + f(y1);
-    if (o.u && o.u.getAttribute('d') !== d) {
+    // Any SVG attribute write, even with the same value, costs a layout: write only when the line moved.
+    if (o._d === d) return;
+    o._d = d;
+    if (o.u) {
       o.u.setAttribute('d', d);
       o.l.setAttribute('d', d);
     }
@@ -337,6 +395,9 @@ export class JourneyEngine {
       el.style.opacity = v.toFixed(3);
       el.style.transform = Math.abs(dy) > 0.05 ? 'translate3d(0,' + dy.toFixed(1) + 'px,0)' : 'none';
       el.style.pointerEvents = v > 0.5 ? 'auto' : 'none';
+      // Fully faded out: pause its endless CSS animations and drop its compositor layer (see .sec.off).
+      // Not `visibility:hidden` — keyboard focus must still reach a hidden station (onFocus brings it in).
+      if (!this.legacy) el.classList.toggle('off', v === 0);
     }
     const wide = W >= 900, short = H < 700, ov = this.ovP || {};
     const tbR = this.tbR || [0, 0, 0, 0, 0];
@@ -1267,6 +1328,7 @@ export class JourneyEngine {
     const y = Math.max(0, (sc.scrollTop || 0) - this.rootTop);
     if (y !== this.yt) this.dir = y > this.yt ? 1 : -1;
     this.yt = y;
+    this.inT = performance.now();
     if (this.snapT) clearTimeout(this.snapT);
     this.snapT = setTimeout(this.snapIdle, 180);
   };
@@ -1365,7 +1427,8 @@ export class JourneyEngine {
   };
   onPointer = (e) => {
     const w = window.innerWidth || 1440;
-    this.mx = Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
+    this.inT = performance.now();
+    this.mx =Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
     if (e.pointerType !== 'touch') {
       this.px = e.clientX;
       this.py = e.clientY;
@@ -1558,14 +1621,17 @@ export class JourneyEngine {
       const urls = ['/journey/deck.webp', '/journey/puff.webp', '/journey/m1.png', '/journey/m2.png', '/journey/tufts.webp', '/journey/sky.jpg'];
       const imgs = await Promise.all(urls.map((u) => new Promise((res, rej) => {
         const im = new Image();
-        im.decoding = 'async';
-        im.onload = () => res(im);
-        im.onerror = rej;
         im.src = u;
+        // decode off the main thread now, so the texture upload does not decode synchronously
+        im.decode().then(() => res(im), rej);
       })));
       if (this.dead || !this.cvEl) return;
-      const L = this.makeStage(this.cvEl, imgs, this.makeNoise());
-      if (!L) return;
+      const t0 = performance.now();
+      const noise = this.makeNoise();
+      this.noiseMs = performance.now() - t0;
+      const L = await this.makeStage(this.cvEl, imgs, noise);
+      if (!L || this.dead) return;
+      this.pickTier(L.gl);
       this.layers = [L];
       this.cvEl.addEventListener('webglcontextlost', this.onLost);
     } catch (err) {
@@ -1601,28 +1667,31 @@ export class JourneyEngine {
     }
     return out;
   }
-  makeStage(cv, imgs, noise) {
-    const gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true });
+  async makeStage(cv, imgs, noise) {
+    // preserveDrawingBuffer stays off (nothing reads the stage back): with it on, some drivers copy the buffer every frame
+    const gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: this.legacy });
     if (!gl) return null;
+    const t0 = performance.now();
+    // loop form: 3 vec4 per tuft in fragment uniforms on top of the stage's own, plus two extensions (see fsFull)
+    const loop = this.shaderForm === 'loop' && gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= this.INST.length * 3 + 24 &&
+      !!gl.getExtension('EXT_shader_texture_lod') && !!gl.getExtension('OES_standard_derivatives');
+    // with KHR_parallel_shader_compile the driver compiles off the main thread; nothing below may ask for a compile
+    // or link status before it reports completion, or the page blocks until the compile ends
+    const pc = gl.getExtension('KHR_parallel_shader_compile');
     const sh = (type, src) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
       return s;
     };
+    const vs = sh(gl.VERTEX_SHADER, this.VS), fs = sh(gl.FRAGMENT_SHADER, this.fsFull(loop));
     const pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, this.VS));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, this.fsFull()));
+    gl.attachShader(pr, vs);
+    gl.attachShader(pr, fs);
     gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || 'link');
-    gl.useProgram(pr);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(pr, 'a');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const tex = (unit, name, img, mip) => {
+    // textures upload while the program compiles
+    const t1 = performance.now();
+    const tex = (unit, img, mip) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
@@ -1631,14 +1700,13 @@ export class JourneyEngine {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.uniform1i(gl.getUniformLocation(pr, name), unit);
     };
-    tex(0, 'uDeck', imgs[0], false);
-    tex(1, 'uPuff', imgs[1], false);
-    tex(2, 'uM1', imgs[2], false);
-    tex(3, 'uM2', imgs[3], false);
-    tex(5, 'uAtl', imgs[4], true);
-    tex(6, 'uSky', imgs[5], false);
+    tex(0, imgs[0], false);
+    tex(1, imgs[1], false);
+    tex(2, imgs[2], false);
+    tex(3, imgs[3], false);
+    tex(5, imgs[4], true);
+    tex(6, imgs[5], false);
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
@@ -1647,11 +1715,34 @@ export class JourneyEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    gl.uniform1i(gl.getUniformLocation(pr, 'uNoise'), 4);
+    const t2 = performance.now();
+    if (pc) {
+      while (!gl.getProgramParameter(pr, pc.COMPLETION_STATUS_KHR)) {
+        await new Promise((r) => setTimeout(r, 32));
+        if (this.dead || gl.isContextLost()) return null;
+      }
+    }
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr) || 'link');
+    this.loadMs = { tex: t2 - t1, shader: performance.now() - t0 - (t2 - t1), form: loop ? 'laço' : 'desenrolado', par: !!pc };
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, 'a');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    [['uDeck', 0], ['uPuff', 1], ['uM1', 2], ['uM2', 3], ['uNoise', 4], ['uAtl', 5], ['uSky', 6]].forEach(([n, u]) => gl.uniform1i(gl.getUniformLocation(pr, n), u));
+    if (loop) this.tuftUniforms(gl, pr);
     const U = {};
     ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     gl.uniform1f(U.uFx, 1);
-    return { gl: gl, cv: cv, U: U };
+    // GPU timer (Chromium): measures what the stage really costs, so the budget sees a GPU at its limit even at 60 fps
+    let tq = null;
+    try {
+      tq = gl.getExtension('EXT_disjoint_timer_query');
+    } catch (e) {
+      tq = null;
+    }
+    return { gl: gl, cv: cv, U: U, tq: tq, qs: [] };
   }
   drawStage(L, q, G) {
     const gl = L.gl, cv = L.cv;
@@ -1668,7 +1759,34 @@ export class JourneyEngine {
     gl.uniform4f(L.U.uLook, G.a, G.drift, G.tilt, G.stars);
     gl.uniform4f(L.U.uNight, G.E, G.T, G.w, this.cam);
     gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, 0);
+    const X = L.tq;
+    let qo = null;
+    if (X && L.qs.length < 6) {
+      qo = X.createQueryEXT();
+      X.beginQueryEXT(X.TIME_ELAPSED_EXT, qo);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (qo) {
+      X.endQueryEXT(X.TIME_ELAPSED_EXT);
+      L.qs.push(qo);
+    }
+  }
+  // collect finished GPU timings (they arrive a frame or two later); a disjoint event (power state, context switch)
+  // makes them meaningless, so those are dropped
+  pollGpu(L) {
+    const X = L.tq;
+    if (!X || !L.qs.length) return;
+    const dis = L.gl.getParameter(X.GPU_DISJOINT_EXT);
+    while (L.qs.length) {
+      const qo = L.qs[0];
+      if (!X.getQueryObjectEXT(qo, X.QUERY_RESULT_AVAILABLE_EXT)) break;
+      L.qs.shift();
+      if (!dis) {
+        this.bud.gs += X.getQueryObjectEXT(qo, X.QUERY_RESULT_EXT) / 1e6;
+        this.bud.gn++;
+      }
+      X.deleteQueryEXT(qo);
+    }
   }
   onLost = (e) => {
     if (e && e.preventDefault) e.preventDefault();
@@ -1691,18 +1809,27 @@ export class JourneyEngine {
       for (let i = 0; i < 3; i++) this.off[i] = (this.off[i] + this.SP[i] * wind * dt) % 2400;
       const sway = Math.sin(this.tt * 0.23) * 0.3 + Math.sin(this.tt * 0.091 + 1.7) * 0.2;
       this.cam += ((this.mx * 0.8 + sway) * k - this.cam) * Math.min(1, dt * 2.2);
-      this.acc = (this.acc || 0) + dt;
-      this.nf = (this.nf || 0) + 1;
-      if (this.acc > 2) {
-        if (this.acc / this.nf > 0.03 && this.q > 0.55) this.q -= 0.15;
-        this.acc = 0;
-        this.nf = 0;
-      }
     }
     const P = this.pose(this.ys);
     const G = this.geo(P, this.ys);
+    const hud = this.hud;
+    if (hud) {
+      hud.f++;
+      hud.max = Math.max(hud.max, dt);
+    }
     if (live) {
-      this.drawStage(this.layers[0], Math.min(window.devicePixelRatio || 1, 1.25) * this.q, G);
+      // Full rate while something on screen moves (scroll, pointer, opening, fade-in); the clouds alone drift
+      // a few px per second, so 30 fps is enough for them and halves the GPU work while the visitor reads.
+      const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled;
+      if (busy || now - this.drawT >= 29) {
+        this.drawStage(this.layers[0], this.legacy ? Math.min(window.devicePixelRatio || 1, 1.25) : this.RS[this.rsI], G);
+        this.drawT = now;
+        if (hud) hud.d++;
+      }
+      this.pollGpu(this.layers[0]);
+      if (!this.legacy) this.pace(dt, busy);
+      else this.gpuOnly(dt);
+      if (hud) hud.busy = busy;
       if (!this.state.live) {
         this.setState({ live: true });
         this.settleT = setTimeout(() => { if (!this.dead && this.layers) this.setState({ settled: true }); }, 1000);
@@ -1711,12 +1838,140 @@ export class JourneyEngine {
     this.updateScene(P, G, dt);
     this.lastG = G;
     this.drawFx(G, dt);
+    if (hud && now - hud.t0 >= 500) this.hudShow(now);
   };
+
+  // ---------------------------------------------------------------- stage budget
+  // Starting level from the GPU: software renderers start at the floor, integrated GPUs and small machines low,
+  // the rest in the middle; pace() climbs from there while frames keep up.
+  pickTier(gl) {
+    const top = Math.min(window.devicePixelRatio || 1, 1.25);
+    let m = 0;
+    while (m + 1 < this.RS.length && this.RS[m + 1] <= top + 0.001) m++;
+    this.rsMax = m;
+    let r = '';
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      r = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    } catch (e) {
+      /* renderer hidden: treat as a mid-range GPU */
+    }
+    const soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r);
+    const weak = /intel|uhd|iris|mali|adreno|powervr|videocore/i.test(r) || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+    this.gpu = r;
+    this.rsI = Math.min(soft ? 0 : weak ? 2 : 4, this.rsMax);
+  }
+  // Every 1.5 s, one step at most. With the GPU timer: keep the stage under half a vsync interval of GPU time
+  // (room left for compositing and the rest of the machine) and climb only when the next level is predicted to fit
+  // in 40%. Without it: step down on missed frames, climb after clean windows of motion (idle 30 fps frames hide
+  // the real cost). Two clean windows are needed to climb, and a level that failed is not retried for 30 s.
+  pace(dt, busy) {
+    if (!(dt > 0)) return;
+    const B = this.bud;
+    // vsync interval: 3 frames in a row at (or under) the current estimate confirm it, and the slowest of them is
+    // taken, so a lone short frame after a hitch does not count. It drifts up slowly (a slower display), capped at
+    // 55 Hz so a GPU-bound page cannot pass its own slowness off as the display rate.
+    if (dt <= B.vs * 1.03 && dt > 0.0035) {
+      B.lm = Math.max(B.lm, dt);
+      if (++B.low >= 3) {
+        B.vs = B.lm;
+        B.low = 0;
+        B.lm = 0;
+      }
+    } else {
+      B.low = 0;
+      B.lm = 0;
+    }
+    B.vs = Math.min(1 / 55, B.vs * 1.0005);
+    B.n++;
+    B.sum += dt;
+    if (busy) B.nb++;
+    if (dt > B.vs * 1.6) B.slow++;
+    B.t += dt;
+    if (B.t < 1.5) return;
+    const miss = B.slow / B.n, avg = B.sum / B.n, now = performance.now();
+    const gms = B.gn >= 4 ? B.gs / B.gn : -1, vms = B.vs * 1000;
+    const cur = this.RS[this.rsI], nxt = this.RS[this.rsI + 1];
+    B.miss = miss;
+    B.gms = gms;
+    let down = miss > 0.1 || avg > B.vs * 1.3, up;
+    if (gms >= 0) {
+      down = down || gms > vms * 0.5;
+      up = !down && miss < 0.02 && !!nxt && gms * (nxt / cur) * (nxt / cur) < vms * 0.4;
+    } else up = !down && miss < 0.02 && B.nb > B.n * 0.5;
+    if (down && this.rsI > 0) {
+      B.bad[this.rsI] = now;
+      this.rsI--;
+      B.ok = 0;
+    } else if (up) {
+      if (++B.ok >= 2 && this.rsI < this.rsMax && !(now - (B.bad[this.rsI + 1] || -1e9) < 30000)) {
+        this.rsI++;
+        B.ok = 0;
+      }
+    } else if (down || miss >= 0.02) B.ok = 0;
+    B.t = 0;
+    B.n = 0;
+    B.nb = 0;
+    B.slow = 0;
+    B.sum = 0;
+    B.gs = 0;
+    B.gn = 0;
+  }
+  // ?legacy: no tuning, only the GPU reading for the overlay
+  gpuOnly(dt) {
+    const B = this.bud;
+    B.t += dt;
+    if (B.t < 1.5) return;
+    B.gms = B.gn >= 4 ? B.gs / B.gn : -1;
+    B.t = 0;
+    B.gs = 0;
+    B.gn = 0;
+  }
+  // Performance overlay: always in development, with ?perf in production. ?legacy reproduces the old budget
+  // (fixed resolution, stage at full rate, preserved buffer, blurred panel) for side-by-side comparison.
+  hudInit() {
+    let on = process.env.NODE_ENV !== 'production';
+    try {
+      const q = window.location.search;
+      if (/[?&]perf=0(&|$)/.test(q)) on = false;
+      else if (/[?&]perf(=|&|$)/.test(q)) on = true;
+    } catch (e) {
+      /* no location: keep the default */
+    }
+    if (this.legacy) document.documentElement.classList.add('jr-legacy');
+    // development only: the engine on window, for measuring and comparing renders from DevTools
+    if (process.env.NODE_ENV !== 'production') window.__journey = this;
+    if (!on) return;
+    const el = document.createElement('div');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;pointer-events:none;padding:8px 10px;border-radius:6px;background:rgba(0,0,0,.78);color:#d7ffe9;font:11px/1.45 ui-monospace,Consolas,monospace;white-space:pre';
+    document.body.appendChild(el);
+    this.hud = { el: el, f: 0, d: 0, max: 0, t0: performance.now(), busy: false };
+  }
+  hudShow(now) {
+    const h = this.hud, s = (now - h.t0) / 1000;
+    const fps = Math.round(h.f / s), sfps = Math.round(h.d / s);
+    const cv = this.cvEl, live = !!this.layers;
+    const sc = this.legacy ? Math.min(window.devicePixelRatio || 1, 1.25) : this.RS[this.rsI];
+    h.el.textContent =
+      (this.legacy ? 'LEGACY · ' : '') + 'FPS ' + fps + ' · pior ' + Math.round(h.max * 1000) + 'ms' +
+      '\npalco ' + (live ? sfps + 'fps · ' + (h.busy ? 'ativo' : 'ocioso') : 'sem WebGL') +
+      '\nescala ' + sc.toFixed(2) + (cv ? ' (' + cv.width + '×' + cv.height + ')' : '') + (this.legacy ? '' : ' · nível ' + this.rsI + '/' + this.rsMax) +
+      (this.bud.gms >= 0 ? '\nGPU palco ' + this.bud.gms.toFixed(1) + 'ms/quadro · ' + Math.round(this.bud.gms * sfps / 10) + '% ocupada' : '\nGPU palco: sem medição') +
+      (this.legacy ? '' : '\nperdidos ' + Math.round(this.bud.miss * 100) + '% · vsync ' + Math.round(1 / this.bud.vs) + 'Hz') +
+      (this.loadMs ? '\ncarga: ruído ' + Math.round(this.noiseMs) + 'ms · texturas ' + Math.round(this.loadMs.tex) + 'ms · shader ' + Math.round(this.loadMs.shader) + 'ms (' + this.loadMs.form + (this.loadMs.par ? ', paralelo' : '') + ')' : '') +
+      (this.gpu ? '\n' + this.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 60) : '');
+    h.f = 0;
+    h.d = 0;
+    h.max = 0;
+    h.t0 = now;
+  }
 
   // ---------------------------------------------------------------- lifecycle
   mount() {
     this.dead = false;
     this.reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.hudInit();
     window.addEventListener('scroll', this.onScroll, { passive: true, capture: true });
     window.addEventListener('resize', this.onResize, { passive: true });
     window.addEventListener('pointermove', this.onPointer, { passive: true });
@@ -1772,6 +2027,12 @@ export class JourneyEngine {
     if (this.ro) this.ro.disconnect();
     if (this.introRaf) cancelAnimationFrame(this.introRaf);
     [this.settleT, this.mt, this.snapT, this.introEndT].forEach((t) => { if (t) clearTimeout(t); });
+    if (this.hud) {
+      this.hud.el.remove();
+      this.hud = null;
+    }
+    document.documentElement.classList.remove('jr-legacy');
+    if (window.__journey === this) delete window.__journey;
     if (this.layers) this.layers.forEach((L) => { const x = L.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); });
     this.layers = null;
   }

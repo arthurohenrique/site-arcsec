@@ -36,6 +36,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .sec{position:absolute;inset:0;z-index:5;opacity:0;pointer-events:none;will-change:opacity,transform}
 .sec.s0{opacity:1;pointer-events:auto}
 .sec.lift{z-index:31}
+/* Station fully faded out (engine.js updateScene): no layer kept for it, its endless animations paused. */
+.sec.off,.sec.off .satw{will-change:auto}
+.sec.off *,.sec.off *::before,.sec.off *::after{animation-play-state:paused!important}
 .tb{position:absolute;left:var(--mx);top:150px;width:min(640px,46vw);display:flex;flex-direction:column;align-items:flex-start;gap:14px;z-index:2}
 .s1 .tb{width:min(600px,44vw)}
 .s3 .tb,.s4 .tb{width:min(620px,calc(100% - 2 * var(--mx) - 440px))}
@@ -61,7 +64,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .front .t2{display:block;font-size:12.5px;color:rgba(255,255,255,0.6);line-height:1.3}
 .credit{position:absolute;right:32px;top:84px;margin:0;font-size:11px;color:rgba(255,255,255,0.62);z-index:2}
 
-.panel{position:absolute;right:180px;top:200px;width:420px;box-sizing:border-box;padding:20px 22px;border-radius:12px;background:linear-gradient(145deg,rgba(23,33,66,0.88) 0%,rgba(11,15,33,0.9) 100%);border:1px solid rgba(255,255,255,0.16);backdrop-filter:blur(10px);box-shadow:0 12px 40px rgba(2,3,10,0.45);z-index:3}
+.panel{position:absolute;right:180px;top:200px;width:420px;box-sizing:border-box;padding:20px 22px;border-radius:12px;background:linear-gradient(145deg,rgba(23,33,66,0.88) 0%,rgba(11,15,33,0.9) 100%);border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 40px rgba(2,3,10,0.45);z-index:3}
+/* sem backdrop-filter: o fundo já é ~90% opaco (o blur quase não aparecia) e, sobre o palco animado, era refeito a cada quadro */
+.jr-legacy .panel{backdrop-filter:blur(10px)}
 .p2{width:400px}
 .chat{width:388px;padding:18px 20px}
 .caps{display:flex;flex-direction:column;width:min(540px,100%);margin-top:10px;border-top:1px solid rgba(255,255,255,0.12)}
