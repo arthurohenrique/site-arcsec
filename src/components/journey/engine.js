@@ -69,6 +69,19 @@ export class JourneyEngine {
   })();
   yt = 0;
   ys = 0;
+  // Camera vs scroll: ys = yt + yo. The browser already smooths wheel/touch scrolling, so small per-frame steps are
+  // followed 1:1 (no lag); only a jump larger than jumpPx in a single frame (unsmoothed wheel, End key, resize) is
+  // eased out through yo.
+  yo = 0;
+  yPrev = null;
+  jumpPx = 64;
+  // Snap after the scroll really ended (momentum included) when the browser has `scrollend`; else a quiet timer.
+  hasEnd = typeof window !== 'undefined' && 'onscrollend' in window;
+  // Warm-up: each station is drawn once, nearly transparent, while the visitor is idle, so the GPU compiles its
+  // shaders and rasterizes it before the visitor scrolls there (first appearance used to stall frames 50-150 ms).
+  warmQ = null;
+  warmF = 0;
+  scT = 0;
   dir = 1;
   heroL = 0;
   rootTop = 0;
@@ -374,6 +387,28 @@ export class JourneyEngine {
     }
     if (o.lab) o.lab.setAttribute('transform', 'translate(' + f(x0 + 18) + ' ' + f(y0) + ')');
   }
+  // Warm-up (see warmQ): once the stage is settled and the scroll has rested for a second, each station that is
+  // not on screen is drawn for 6 frames, one after the other; it pauses while the visitor scrolls.
+  warmStep(vis) {
+    if (this.legacy) return -1;
+    const now = performance.now();
+    if (this.warmQ === null) {
+      if (this.state.intro || !(this.state.settled || this.reduce) || now - this.scT < 1000) return -1;
+      this.warmQ = [0, 1, 2, 3, 4].filter((i) => vis[i] === 0);
+      this.warmF = 0;
+    }
+    while (this.warmQ.length && vis[this.warmQ[0]] > 0) {
+      this.warmQ.shift();
+      this.warmF = 0;
+    }
+    if (!this.warmQ.length || now - this.scT < 400) return -1;
+    const i = this.warmQ[0];
+    if (++this.warmF >= 6) {
+      this.warmQ.shift();
+      this.warmF = 0;
+    }
+    return i;
+  }
   updateScene(P, G, dt) {
     const S = P.S, W = G.vw, H = G.vh;
     const cl = (v) => Math.max(0, Math.min(1, v)), sm = (t) => t * t * (3 - 2 * t);
@@ -384,10 +419,12 @@ export class JourneyEngine {
       vis[S.j] = sm(cl((S.t - 0.65) / 0.35));
     }
     const secs = [this.s0, this.s1, this.s2, this.s3, this.s4];
+    const wi = this.warmStep(vis);
     for (let i = 0; i < 5; i++) {
       const el = secs[i];
       if (!el) continue;
-      const v = vis[i];
+      // the station being warmed up shows at 0.4% (under one step of 8-bit colour): drawn, never seen
+      const v = i === wi && vis[i] === 0 ? 0.004 : vis[i];
       const dy = this.reduce ? 0 : (i === S.i && !S.hold ? -1 : 1) * (1 - v) * 26;
       const key = v.toFixed(3) + '|' + dy.toFixed(1);
       if (el._vk === key) continue;
@@ -1328,9 +1365,22 @@ export class JourneyEngine {
     const y = Math.max(0, (sc.scrollTop || 0) - this.rootTop);
     if (y !== this.yt) this.dir = y > this.yt ? 1 : -1;
     this.yt = y;
-    this.inT = performance.now();
+    this.inT = this.scT = performance.now();
     if (this.snapT) clearTimeout(this.snapT);
-    this.snapT = setTimeout(this.snapIdle, 180);
+    this.snapT = this.hasEnd && !this.legacy ? 0 : setTimeout(this.snapIdle, 180);
+  };
+  onScrollEnd = () => {
+    if (this.snapT) clearTimeout(this.snapT);
+    // a short grace: someone turning the wheel notch by notch gets a scrollend between notches
+    this.snapT = setTimeout(this.snapIdle, 240);
+  };
+  // any new input cancels a snap that is about to start
+  onWheel = () => {
+    this.inT = performance.now();
+    if (this.snapT) {
+      clearTimeout(this.snapT);
+      this.snapT = 0;
+    }
   };
   // when the scroll rests in the middle of a passage, finish it toward the station the visitor was heading to
   snapIdle = () => {
@@ -1373,6 +1423,8 @@ export class JourneyEngine {
     if (sc && sc.scrollTo) sc.scrollTo({ top: y + this.rootTop, behavior: 'auto' });
     this.yt = y;
     this.ys = y;
+    this.yPrev = y;
+    this.yo = 0;
     return true;
   }
   onClick = (e) => {
@@ -1419,9 +1471,18 @@ export class JourneyEngine {
     const k = +sec.getAttribute('data-sec');
     if (k !== this.k) this.go(k);
   };
-  onDown = () => { this.down = true; };
+  onDown = () => {
+    this.down = true;
+    if (this.snapT && this.hasEnd && !this.legacy) {
+      clearTimeout(this.snapT);
+      this.snapT = 0;
+    }
+  };
   onUp = () => {
     this.down = false;
+    // with scrollend, the snap waits for it: a touch scroll cancels the pointer right away (pointercancel) while the
+    // finger may still be resting on the screen
+    if (this.hasEnd && !this.legacy) return;
     if (this.snapT) clearTimeout(this.snapT);
     this.snapT = setTimeout(this.snapIdle, 180);
   };
@@ -1800,8 +1861,17 @@ export class JourneyEngine {
     this.last = now;
     if (document.hidden) return;
     const live = !!this.layers;
-    this.ys += (this.yt - this.ys) * Math.min(1, dt * 9);
-    if (Math.abs(this.yt - this.ys) < 0.3) this.ys = this.yt;
+    if (this.legacy) {
+      this.ys += (this.yt - this.ys) * Math.min(1, dt * 9);
+      if (Math.abs(this.yt - this.ys) < 0.3) this.ys = this.yt;
+    } else {
+      const dy = this.yPrev == null ? 0 : this.yt - this.yPrev;
+      this.yPrev = this.yt;
+      if (Math.abs(dy) > this.jumpPx) this.yo -= dy;
+      this.yo *= Math.exp(-dt / 0.07);
+      if (Math.abs(this.yo) < 0.3) this.yo = 0;
+      this.ys = this.yt + this.yo;
+    }
     if (live) {
       const wind = Math.max(0, this.props.vento ?? 1);
       const k = this.props.intensidade ?? 1;
@@ -1973,6 +2043,10 @@ export class JourneyEngine {
     this.reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.hudInit();
     window.addEventListener('scroll', this.onScroll, { passive: true, capture: true });
+    if (this.hasEnd && !this.legacy) {
+      window.addEventListener('scrollend', this.onScrollEnd, { passive: true, capture: true });
+      window.addEventListener('wheel', this.onWheel, { passive: true });
+    }
     window.addEventListener('resize', this.onResize, { passive: true });
     window.addEventListener('pointermove', this.onPointer, { passive: true });
     document.addEventListener('pointerleave', this.onLeave);
@@ -2008,6 +2082,8 @@ export class JourneyEngine {
   unmount() {
     this.dead = true;
     window.removeEventListener('scroll', this.onScroll, { capture: true });
+    window.removeEventListener('scrollend', this.onScrollEnd, { capture: true });
+    window.removeEventListener('wheel', this.onWheel);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('pointermove', this.onPointer);
     document.removeEventListener('pointerleave', this.onLeave);
