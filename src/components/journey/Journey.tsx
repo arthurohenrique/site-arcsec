@@ -7,7 +7,7 @@ import './journey.css';
 
 // Valores do primeiro render (servidor e hidratação); o motor recalcula no cliente a partir da tela real.
 const INITIAL: JourneyVals = {
-  trackH: '7740px',
+  trackH: '8280px',
   vhPx: '900px',
   im: {
     s0: '/journey/sb/hero_d.jpg',

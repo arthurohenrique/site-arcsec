@@ -77,6 +77,7 @@ export class JourneyEngine {
   jumpPx = 64;
   // Snap after the scroll really ended (momentum included) when the browser has `scrollend`; else a quiet timer.
   hasEnd = typeof window !== 'undefined' && 'onscrollend' in window;
+  glide = false; // a smooth scroll started by the engine (snap, menu) is running
   // Warm-up: each station is drawn once, nearly transparent, while the visitor is idle, so the GPU compiles its
   // shaders and rasterizes it before the visitor scrolls there (first appearance used to stall frames 50-150 ms).
   warmQ = null;
@@ -272,16 +273,37 @@ export class JourneyEngine {
   introMarkRef = (el) => { this.introMark = el; };
 
   // ---------------------------------------------------------------- timeline
+  // Rhythm. The stations used to hold still for 0.55-0.8 of a screen (ST[].hold, kept for ?legacy): over half of the
+  // scroll moved nothing. Now the holds are shorter (HOLD) and never dead: within a hold the camera keeps creeping
+  // toward the next station (DRIFT of the way), and each passage starts and ends at that same speed (see pose).
+  // To calibrate by feel: ?hold= (screens, every station), ?drift= (fraction of a passage), ?tr= (screens per passage).
+  HOLD = [0.3, 0.4, 0.4, 0.4, 0.3];
+  DRIFT = 0.06;
+  PASS = 1.6; // screens of scroll per passage (TR, 1.0, stays for ?legacy)
+  rhythm = (() => {
+    const R = {};
+    try {
+      const q = new URLSearchParams(window.location.search);
+      [['hold', 0.02, 2], ['drift', 0, 0.3], ['tr', 0.3, 3]].forEach(([k, lo, hi]) => {
+        const v = parseFloat(q.get(k));
+        if (isFinite(v)) R[k] = Math.max(lo, Math.min(hi, v));
+      });
+    } catch (e) {
+      /* no location: defaults */
+    }
+    return R;
+  })();
   track(vh) {
-    const hs = [], he = [];
+    const hs = [], he = [], R = this.legacy ? {} : this.rhythm;
+    const tr = this.legacy ? this.TR : R.tr ?? this.PASS;
     let y = 0;
     this.ST.forEach((s, i) => {
-      if (i > 0) y += this.TR * vh;
+      if (i > 0) y += tr * vh;
       hs.push(y);
-      y += s.hold * vh;
+      y += (this.legacy ? s.hold : R.hold ?? this.HOLD[i]) * vh;
       he.push(y);
     });
-    return { hs: hs, he: he, maxS: y };
+    return { hs: hs, he: he, maxS: y, d: this.legacy ? 0 : R.drift ?? this.DRIFT };
   }
   segAt(ys) {
     const T = this.T, n = this.ST.length;
@@ -294,10 +316,30 @@ export class JourneyEngine {
     }
     return { hold: true, i: n - 1, j: n - 1, t: 0 };
   }
+  // Camera between stations. "e" blends station ia into ib. With drift d, a hold creeps from 0 to d toward the next
+  // station, and a passage runs from d to 1 along a cubic Hermite whose end slopes match the creep speed of the hold
+  // before and after it: the camera never stops while the scroll moves. (d = 0 is a plain ease in/out.)
   pose(ys) {
-    const S = this.segAt(ys), a = this.ST[S.i], b = this.ST[S.j], t = S.t;
-    const e = t * t * t * (t * (t * 6 - 15) + 10);
-    const La = S.i === 0 ? this.heroL : a.L, Lb = S.j === 0 ? this.heroL : b.L;
+    const S = this.segAt(ys), T = this.T, n = this.ST.length, t = S.t;
+    let ia = S.i, ib = S.j, e;
+    if (this.legacy) e = t * t * t * (t * (t * 6 - 15) + 10);
+    else {
+      const d = T.d || 0, len = (k) => Math.max(1, T.he[k] - T.hs[k]);
+      if (S.hold) {
+        e = 0;
+        if (d > 0 && S.i < n - 1) {
+          ib = S.i + 1;
+          e = d * Math.max(0, Math.min(1, (ys - T.hs[S.i]) / len(S.i)));
+        }
+      } else {
+        const tr = Math.max(1, T.hs[S.j] - T.he[S.i]);
+        const slope = (k) => (d > 0 ? Math.min(1.5, (d * tr) / (len(k) * (1 - d))) : 0);
+        const m0 = slope(S.i), m1 = S.j < n - 1 ? slope(S.j) : 0, t2 = t * t, t3 = t2 * t;
+        e = d + (1 - d) * (3 * t2 - 2 * t3 + m0 * (t3 - 2 * t2 + t) + m1 * (t3 - t2));
+      }
+    }
+    const a = this.ST[ia], b = this.ST[ib];
+    const La = ia === 0 ? this.heroL : a.L, Lb = ib === 0 ? this.heroL : b.L;
     const alt = Math.exp(Math.log(a.alt) + (Math.log(b.alt) - Math.log(a.alt)) * e);
     return { S: S, e: e, L: La + (Lb - La) * e, aU: a.aU + (b.aU - a.aU) * e, n: a.n + (b.n - a.n) * e, alt: alt };
   }
@@ -1195,9 +1237,9 @@ export class JourneyEngine {
     ctx.globalAlpha = 1;
   }
   updateStills(P) {
-    const S = P.S, w = [0, 0, 0, 0, 0];
+    const S = P.S, w = [0, 0, 0, 0, 0], t = S.t;
     w[S.i] = 1;
-    if (!S.hold) w[S.j] = P.e;
+    if (!S.hold) w[S.j] = t * t * t * (t * (t * 6 - 15) + 10);
     (this.fbImgs || []).forEach((im, i) => this.setO(im, w[i]));
   }
   onStation(k) {
@@ -1370,6 +1412,7 @@ export class JourneyEngine {
     this.snapT = this.hasEnd && !this.legacy ? 0 : setTimeout(this.snapIdle, 180);
   };
   onScrollEnd = () => {
+    this.glide = false;
     if (this.snapT) clearTimeout(this.snapT);
     // a short grace: someone turning the wheel notch by notch gets a scrollend between notches
     this.snapT = setTimeout(this.snapIdle, 240);
@@ -1377,6 +1420,7 @@ export class JourneyEngine {
   // any new input cancels a snap that is about to start
   onWheel = () => {
     this.inT = performance.now();
+    this.stopGlide();
     if (this.snapT) {
       clearTimeout(this.snapT);
       this.snapT = 0;
@@ -1396,6 +1440,15 @@ export class JourneyEngine {
     const sc = this.scroller || (this.scroller = this.findScroller());
     if (!sc || !sc.scrollTo) return;
     sc.scrollTo({ top: Math.max(0, y + this.rootTop), behavior: this.reduce ? 'auto' : 'smooth' });
+    this.glide = !this.reduce;
+  }
+  // The browser ignores wheel turns while its own smooth scroll runs: a visitor turning the wheel (or touching the
+  // screen) during a snap or a menu glide stops it right there, and their input takes over.
+  stopGlide() {
+    if (!this.glide) return;
+    this.glide = false;
+    const sc = this.scroller || (this.scroller = this.findScroller());
+    if (sc && sc.scrollTo) sc.scrollTo({ top: sc.scrollTop, behavior: 'instant' });
   }
   go(k) {
     if (this.state.intro) this.skipIntro();
@@ -1473,6 +1526,7 @@ export class JourneyEngine {
   };
   onDown = () => {
     this.down = true;
+    if (this.hasEnd && !this.legacy) this.stopGlide();
     if (this.snapT && this.hasEnd && !this.legacy) {
       clearTimeout(this.snapT);
       this.snapT = 0;
