@@ -1,0 +1,123 @@
+# Redesign "Camadas": o que falta para aplicar o novo modelo
+
+Atualizado em 23/11/2026. Protótipo de referência: board **Main v2**, Version 43, no canvas https://claude.ai/artifact/9C8ytNQJZXtVDfnaG2AE7z (privado; só abre para quem tiver acesso).
+
+## 1. Onde estamos
+
+O protótipo é uma viagem de rolagem só de ida, em cinco estações, sobre um palco WebGL com a foto real das nuvens. As três frentes principais (Site, Cibersegurança e Agente de IA) ficam em destaque; as demais aparecem como "Também…".
+
+| Estação | Cena | Conteúdo | Estado |
+|---|---|---|---|
+| 0 · Entrada (atmosfera) | Mar de nuvens; abertura "eclipse" com o logo sendo escrito | H1 "Do site à IA, com segurança em cada camada." e 3 atalhos | Aprovado no storyboard |
+| 1 · Site (nuvem) | Nó "seu site, no ar" no tufo-âncora | Abas de tipo de site e prévia do navegador | v37; ainda não revisado no novo padrão |
+| 2 · Cibersegurança (atmosfera) | 3 camadas de defesa e ameaças simuladas | Painel com as camadas e a linha "ataque parado na…" | v38; ainda não revisado no novo padrão |
+| 3 · Agente de IA (órbita) | Um satélite e um feixe até "SUA OPERAÇÃO" | 4 capacidades clicáveis e conversa de demonstração | v42, no novo padrão |
+| 4 · Começar (noite) | Borda do planeta como barra de progresso | 4 etapas e painel "Seu projeto" com o botão de diagnóstico | v43, no novo padrão |
+
+### Regras já decididas
+
+- **Nenhum dado do visitante na tela.** Nada de aparelho, tela, idioma, cidade ou tempo de visita. A página só reage ao que o visitante escolhe; a personalização silenciosa é permitida.
+- **Visual a serviço da função.** Cada cena tem uma ideia visual que mostra o que o serviço faz: nem básica, nem poluída.
+- **Viagem só de ida** (nuvem → atmosfera → órbita → noite), sem voltar às nuvens.
+- **Cores neutras nos efeitos.** O verde da marca fica só em botões e status.
+- **Design system mantido.** Muda a forma de apresentar, não os tokens.
+- **Demonstrações honestas.** Tudo o que é demonstração leva o rótulo "simulação".
+
+## 2. Fase A: fechar o protótipo
+
+### A1. Validar os textos
+Todos os textos abaixo são provisórios e precisam passar pelo time comercial e de marketing.
+- **Site:** os 4 tipos de site e as 3 entregas de cada um.
+- **Cibersegurança:** as descrições das camadas e a lista de ameaças.
+- **Agente:** as 4 capacidades e as 4 conversas, incluindo exemplos como "segunda via do boleto" e "relatório de vendas".
+- **Começar:** os itens de "Seu projeto" por escolha, as notas de cada etapa e os status ("Prioridade", "No ar").
+- **Títulos:** confirmar os H2 das cinco estações.
+
+### A2. Revisar Site e Cibersegurança no novo padrão
+Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega, um exemplo concreto e um único elemento animado.
+- **Site:** avaliar se a prévia do navegador mais o nó na nuvem já cumprem esse papel, ou se a lista de tipos deve ir para a esquerda como nas estações 3 e 4.
+- **Cibersegurança:** avaliar se o volume de meteoros, faíscas e etiquetas não é excessivo. Talvez manter só a camada em foco e um ataque por vez. Avaliar também se o "clique no céu" fica ou sai, por coerência com o Agente, onde o clique foi removido.
+
+### A3. Entrada
+- **Atalhos do hero:** os 3 atalhos ainda dizem "na nuvem · 11 km" etc. Confirmar se continuam assim ou se passam a usar os verbos das frentes.
+- **Abertura:** no protótipo toca a cada carga. Em produção deve tocar uma vez por sessão.
+
+### A4. Passagens entre estações
+- **Encaixe da rolagem:** só foi testado em teste automatizado local. Validar no Play real (mouse, trackpad, toque) e ajustar o tempo de 180 ms e a duração das passagens.
+- **Estações curtas demais:** conferir se alguma permanência curta faz o visitante "pular" uma estação.
+
+### A5. Telas intermediárias e celular
+- **900–1180 px (tablet deitado):** coluna esquerda apertada, descrições da lista escondidas e o satélite do agente fica rente ao planeta.
+- **Celular (< 900 px):** a cena do agente e a barra de progresso do Começar ficam desligadas; os painéis vão para o rodapé. Definir se o celular ganha uma versão mínima da cena.
+- **Resoluções de referência para testar sempre:** 1440×900, 1366×768, 1280×720, 1316×560 (notebook com o canvas aberto), 1024×768 e 390×844.
+
+### A6. Acessibilidade
+- **Listas e abas:** navegação por setas (padrão de tablist), com foco visível em todas.
+- **Leitores de tela:** as conversas e os status mudam sozinhos. Garantir que nada seja anunciado em excesso, e que o giro automático pause ao receber foco e quando o visitante interage.
+- **Reduzir movimento:** já mostra o estado final estático. Revisar estação por estação.
+- **Contraste:** checar textos sobre o planeta (etiquetas, lista perto da borda).
+
+### A7. Desempenho
+- **Medir em notebook fraco:** WebGL em qualidade adaptativa mais o canvas 2D das cenas; consumo de bateria.
+- **Fora da tela:** pausar o canvas 2D quando a estação não estiver visível (o WebGL já pausa com a aba oculta).
+- **Imagem de reserva:** sem WebGL usa as imagens estáticas `sb/*.jpg`. Elas mostram só o fundo; confirmar se basta.
+
+### A8. Limpeza do canvas
+- **Storyboard desatualizado:** os boards SB2 a SB5 mostram versões antigas. Atualizar ou arquivar.
+- **Boards antigos:** arquivar Main v31, Portal e Céu aberto, ou marcar como histórico.
+
+## 3. Fase B: decisões de produto e conteúdo
+
+1. **Home e páginas internas.** A viagem substitui a home atual. Falta decidir como ficam as rotas existentes (`/ia`, `/cybersecurity`, `/desenvolvimento`, `/infraestrutura`, produtos, `/pacotes`, `/revendas`, `/blog`, `/sobre-nos`, `/contato`): o mesmo céu como fundo fixo, uma versão estática do estilo ou o layout atual.
+2. **Frentes "menores".** Infraestrutura, revendas e pacotes hoje aparecem só nos chips "Também…". Decidir se ganham um destino claro (links para as páginas) e onde.
+3. **Destinos reais dos botões.** "Agendar diagnóstico gratuito" (agenda ou formulário?), "Falar com uma pessoa" (WhatsApp ou contato?), "Sobre". Hoje estão com `href="#"`.
+4. **Agente de verdade?** A demonstração segue um roteiro. Decidir se em produção o botão leva a um agente real (WhatsApp ou chat) ou continua só demonstração.
+5. **Prova social.** O roadmap (`ARCSEC-evolucao-site.md`) aponta essa falta. Decidir onde entram clientes ou depoimentos sem poluir as estações; talvez entre o Agente e o Começar, ou no rodapé.
+6. **Foto do hero.** É CC BY 4.0 (4300streetcar) e exige crédito visível. Manter o crédito ou trocar por foto licenciada antes de publicar.
+7. **Telefone divergente.** O README diz (62) 99540-9803 e o rodapé diz (62) 99126-3197. Definir o correto.
+
+## 4. Fase C: levar para produção (Next 16 + React 19)
+
+### C1. Arquitetura
+- **Componentes:** um componente cliente `CamadasJourney` com as estações como componentes filhos.
+- **Motor:** linha do tempo, geometria, shader e encaixe em módulos separados (`lib/journey/*`).
+- **Conteúdo:** seguir o padrão data-driven do projeto, com os conteúdos das estações (tipos de site, camadas, habilidades do agente, etapas) em `src/data/`.
+- **Reaproveitar do protótipo:** o shader (`stage.glsl`), as texturas, a tabela de tufos e as regras de posicionamento dos painéis.
+
+### C2. Conteúdo no HTML e SEO
+- **Conteúdo legível sem JavaScript:** H1, H2, listas e textos dos painéis no HTML inicial (SSR). A animação é camada extra.
+- **Arquivos de busca e IA:** atualizar `sitemap.ts`, `public/llms.txt` e `ai-site-map.json`.
+- **Metadados:** revisar title, description e Open Graph com o novo posicionamento ("Do site à IA, com segurança em cada camada").
+
+### C3. Assets e carregamento
+- **Pasta:** texturas (deck, puff, m1, m2, tufts, sky) e imagens de reserva em `public/journey/`, em webp ou avif.
+- **Carregamento do WebGL:** só depois da primeira pintura, com a imagem de reserva no lugar enquanto carrega. Medir LCP, com e sem a abertura.
+- **Fonte:** Poppins via `next/font`, não pelo link do Google Fonts.
+
+### C4. Segurança (CSP)
+O protótipo carrega texturas via `fetch` e `URL.createObjectURL`. Ajustar `middleware.ts` e `next.config.ts` (`img-src` com `blob:`) ou carregar as texturas direto por URL. Registrar no `SECURITY_HARDENING.md`.
+
+### C5. Medição e privacidade
+- **Eventos GA4 (com consentimento):** estação vista, aba ou etapa escolhida, ataque simulado, clique nos botões de diagnóstico.
+- **Escolhas do visitante:** ficam só no navegador (`sessionStorage`) e servem só para personalizar. Avaliar se a política de privacidade deve citar isso.
+- **Indicador principal:** taxa de cliques em "Agendar diagnóstico", comparada com a home atual.
+
+### C6. Testes e lançamento
+- **Testes visuais:** Playwright nas resoluções de referência (A5), com modo de teste que congela a animação.
+- **Desempenho:** Lighthouse com foco em LCP, CLS e TBT.
+- **Lançamento:** rota de preview (ex.: `/novo`) ou feature flag; publicar para todos depois de validar números e feedback.
+
+## 5. Riscos e pontos de atenção
+
+- **Fontes do protótipo em pasta temporária.** Os arquivos estão no scratchpad desta sessão (`tools/v2_tpl.html`, `v2.css`, `v2_script.js`, `stage.glsl`, `build_v2.py`), que pode ser apagado. **Copiar para o repositório** (ex.: `prototipo/camadas/`) antes de qualquer outra etapa.
+- **Navegadores sem WebGL ou com GPU fraca:** o site precisa ficar bom só com a imagem de reserva.
+- **Conteúdo animado demais:** a régua do "visual a serviço da função" vale também para as próximas páginas.
+- **Demonstrações confundidas com dados reais:** manter o rótulo "simulação" e não usar números de desempenho sem fonte.
+
+## 6. Ordem sugerida
+
+1. Copiar as fontes do protótipo para o repositório (risco de perda).
+2. Fase A1 a A3: textos, revisão de Site e Cibersegurança, e entrada. Publicar e validar.
+3. Fase B: decisões de produto e conteúdo (pode correr em paralelo com o passo 2).
+4. Fase A4 a A8: passagens, telas, acessibilidade, desempenho e limpeza.
+5. Fase C: implementação no Next, preview, medição e lançamento.
