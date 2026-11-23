@@ -25,9 +25,12 @@ export const viewport: Viewport = {
   themeColor: '#02030a',
 };
 
-// Decide a abertura antes da hidratação (sem piscar): toca uma vez por sessão, nunca com "reduzir movimento"
+// Decide a abertura antes da hidratação (sem piscar): toca a cada carregamento, nunca com "reduzir movimento"
 // nem quando o link já aponta para uma estação. Sem JavaScript, a abertura simplesmente não aparece.
-const introScript = `try{var h=location.hash,s=['#site','#seguranca','#agente','#comecar'].indexOf(h)>-1,m=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(!s&&!m&&!sessionStorage.getItem('arcsec-intro'))document.documentElement.classList.add('intro-on')}catch(e){}`;
+// Em desenvolvimento, `?intro` na URL força a abertura mesmo com "reduzir movimento" ativo.
+const forceIntro =
+  process.env.NODE_ENV === 'development' ? `/[?&]intro(=|&|$)/.test(location.search)` : 'false';
+const introScript = `try{var h=location.hash,s=['#site','#seguranca','#agente','#comecar'].indexOf(h)>-1,f=${forceIntro},m=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(!s&&(f||!m))document.documentElement.classList.add('intro-on')}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -35,7 +38,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
       </head>
-      <body>{children}</body>
+      {/* Extensões (ex.: ColorZilla) injetam atributos no <body> antes da hidratação. */}
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

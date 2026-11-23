@@ -1411,11 +1411,6 @@ export class JourneyEngine {
     window.addEventListener('wheel', this.skipIntro, { passive: true });
     window.addEventListener('touchstart', this.skipIntro, { passive: true });
     window.addEventListener('keydown', this.skipIntro);
-    try {
-      window.sessionStorage.setItem('arcsec-intro', '1');
-    } catch (e) {
-      /* storage blocked: the opening may play again next time */
-    }
     this.it0 = performance.now();
     this.introRaf = requestAnimationFrame(this.introFrame);
   }

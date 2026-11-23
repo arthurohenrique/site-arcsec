@@ -1,6 +1,9 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
+// React usa eval() só em desenvolvimento (reconstrução de call stacks); produção segue sem 'unsafe-eval'.
+const isDev = process.env.NODE_ENV === 'development';
+
 const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   {
@@ -8,7 +11,7 @@ const securityHeaders = [
     value: [
       "default-src 'self'",
       // 'unsafe-inline': script da abertura no <head> e runtime do Next.
-      "script-src 'self' 'unsafe-inline'",
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
       "style-src 'self' 'unsafe-inline'",
       // texturas do palco e imagens estáticas são servidas do próprio site
       "img-src 'self' data:",
