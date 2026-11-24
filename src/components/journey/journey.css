@@ -1,6 +1,9 @@
 /* Jornada "Camadas" (portada do protótipo Main v2). Tokens do design system ARCSEC: navy #0b0f21, verde #00D67A, Poppins. */
 body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-webkit-font-smoothing:antialiased}
-.v2{position:relative;width:100%;background:#02030a;color:#fff;--mx:max(32px,calc(50% - 608px))}
+.v2{position:relative;width:100%;background:#02030a;color:#fff;--mx:max(32px,calc(50% - 608px));
+/* Escala de títulos no estilo Apple: grande, peso 700, tracking negativo. Cresce com a largura e com a altura
+   da tela (min(vw,vh)), para o título não empurrar o conteúdo para fora do quadro em telas baixas. */
+--t-h1:clamp(46px,min(6vw,11vh),124px);--t-h2:clamp(34px,min(4vw,6.2vh),60px)}
 :where(.v2) button{font:inherit;color:inherit}
 .v2 :focus-visible{outline:2px solid #00D67A;outline-offset:3px}
 .vp{position:sticky;top:0;width:100%;overflow:hidden}
@@ -24,11 +27,11 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .v2 a.nl{color:rgba(255,255,255,0.86)}
 .nl:hover{color:#00D67A;background:rgba(0,214,122,0.10)}
 .v2 a.nl:hover{color:#00D67A}
-.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;box-sizing:border-box;padding:14px 26px;background:#00D67A;color:#0b0f21;border:0;border-radius:6px;font-weight:700;font-size:14px;text-decoration:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,214,122,0.22);transition:background .2s ease,transform .2s ease;white-space:nowrap}
+.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;box-sizing:border-box;padding:15px 30px;background:#00D67A;color:#0b0f21;border:0;border-radius:9999px;font-weight:600;font-size:17px;line-height:1.2;letter-spacing:-0.01em;text-decoration:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,214,122,0.22);transition:background .2s ease,transform .2s ease;white-space:nowrap}
 .v2 a.btn-p{color:#0b0f21}
 .btn-p:hover{background:#00b868;transform:translateY(-1px)}
-.btn-p.sm{min-height:44px;padding:10px 18px;margin-left:10px;font-size:13px}
-.btn-s{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;box-sizing:border-box;padding:14px 26px;background:rgba(15,20,41,0.35);color:#fff;border:1px solid rgba(255,255,255,0.32);border-radius:6px;font-weight:600;font-size:14px;text-decoration:none;cursor:pointer;backdrop-filter:blur(4px);transition:border-color .2s ease,color .2s ease;white-space:nowrap}
+.btn-p.sm{min-height:44px;padding:10px 20px;margin-left:10px;font-size:14px}
+.btn-s{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;box-sizing:border-box;padding:15px 30px;background:rgba(15,20,41,0.35);color:#fff;border:1px solid rgba(255,255,255,0.32);border-radius:9999px;font-weight:600;font-size:17px;line-height:1.2;letter-spacing:-0.01em;text-decoration:none;cursor:pointer;backdrop-filter:blur(4px);transition:border-color .2s ease,color .2s ease;white-space:nowrap}
 .v2 a.btn-s{color:#fff}
 .btn-s:hover{border-color:#00D67A;color:#00D67A}
 .v2 a.btn-s:hover{color:#00D67A}
@@ -41,27 +44,31 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .sec.off *,.sec.off *::before,.sec.off *::after{animation-play-state:paused!important}
 .tb{position:absolute;left:var(--mx);top:150px;width:min(640px,46vw);display:flex;flex-direction:column;align-items:flex-start;gap:14px;z-index:2}
 .s1 .tb{width:min(600px,44vw)}
+/* Segurança: título em 2 linhas (usa o vão até o painel, a 24px dele) para o texto não descer sobre os anéis das camadas */
+.s2 .tb{width:max(min(640px,46vw),min(780px,calc(100% - var(--mx) - 604px)))}
+.s2 .tb .pp{max-width:640px}
 .s3 .tb,.s4 .tb{width:min(620px,calc(100% - 2 * var(--mx) - 440px))}
 .s4 .ctas{justify-content:flex-start;margin-top:20px}
 .badge{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(11,15,33,0.6);border:1px solid rgba(0,214,122,0.3);border-radius:9999px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#00D67A;backdrop-filter:blur(6px)}
 .badge svg{width:14px;height:14px}
-.h1{margin:0;font-size:60px;line-height:1.08;font-weight:800;letter-spacing:-0.02em;text-shadow:0 2px 18px rgba(2,3,10,0.6),0 0 2px rgba(2,3,10,0.5)}
-.h2{margin:0;font-size:44px;line-height:1.12;font-weight:800;letter-spacing:-0.02em;text-shadow:0 2px 18px rgba(2,3,10,0.85),0 0 2px rgba(2,3,10,0.6)}
+.h1{margin:0;font-size:var(--t-h1);line-height:1.02;font-weight:700;letter-spacing:-0.04em;text-shadow:0 2px 18px rgba(2,3,10,0.6),0 0 2px rgba(2,3,10,0.5)}
+.h2{margin:0;font-size:var(--t-h2);line-height:1.08;font-weight:700;letter-spacing:-0.03em;text-shadow:0 2px 18px rgba(2,3,10,0.85),0 0 2px rgba(2,3,10,0.6)}
 .gr{background:linear-gradient(135deg,#00D67A,#009E80);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 2px 12px rgba(2,3,10,0.55))}
 .h1,.h2{text-wrap:balance}
 .pp{margin:0;font-size:18px;line-height:1.6;color:rgba(255,255,255,0.82);text-shadow:0 1px 12px rgba(2,3,10,0.85)}
 
-.hcol{position:absolute;left:0;right:0;top:140px;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px;z-index:2}
-.hlogo{width:210px;max-width:52%;height:auto;display:block;margin-bottom:30px;overflow:visible}
+/* Abertura: só marca, título, subtítulo e os dois botões, em escala de palco. Tudo cresce com a menor das medidas
+   da tela (largura e altura) e o grupo fica centrado no espaço abaixo do cabeçalho. A coluna ocupa a altura toda,
+   então só os filhos recebem clique. */
+.hcol{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;padding:84px 24px 64px;text-align:center;z-index:2;pointer-events:none}
+.hcol > *{pointer-events:auto}
+.hlogo{width:clamp(170px,25vh,280px);max-width:60%;height:auto;display:block;margin-bottom:clamp(20px,3.6vh,40px);overflow:visible}
 .hlogo.hid{opacity:0}
-.hp{max-width:680px;margin-top:18px}
+.hcol .hp{max-width:min(940px,100%);margin-top:clamp(16px,2.8vh,32px);font-size:clamp(18px,min(1.8vw,2.6vh),27px);line-height:1.5;text-wrap:balance}
 .ctas{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:30px}
-.fronts{position:absolute;left:0;right:0;top:73.5vh;display:flex;justify-content:center;gap:16px;padding:0 24px;z-index:2}
-.front{display:flex;align-items:center;gap:12px;width:270px;height:68px;padding:0 14px;box-sizing:border-box;border-radius:12px;background:rgba(11,15,33,0.6);border:1px solid rgba(255,255,255,0.18);backdrop-filter:blur(8px);color:#fff;text-align:left;cursor:pointer;transition:border-color .25s ease,transform .25s ease}
-.front:hover{border-color:rgba(255,255,255,0.42);transform:translateY(-2px)}
-.front .ic{flex:none;display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:9px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16)}
-.front .t1{display:block;font-size:16px;font-weight:700;line-height:1.2}
-.front .t2{display:block;font-size:12.5px;color:rgba(255,255,255,0.6);line-height:1.3}
+.hcol .ctas{margin-top:clamp(26px,4.6vh,54px);gap:16px}
+.hcol .btn-p,.hcol .btn-s{min-height:clamp(52px,6.6vh,72px);padding:0 clamp(28px,2.4vw,44px);font-size:clamp(17px,min(1.5vw,2vh),22px)}
+.hcol .btn-p svg{width:1.05em;height:1.05em}
 .credit{position:absolute;right:32px;top:84px;margin:0;font-size:11px;color:rgba(255,255,255,0.62);z-index:2}
 
 .panel{position:absolute;right:180px;top:200px;width:420px;box-sizing:border-box;padding:20px 22px;border-radius:12px;background:linear-gradient(145deg,rgba(23,33,66,0.88) 0%,rgba(11,15,33,0.9) 100%);border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 40px rgba(2,3,10,0.45);z-index:3}
@@ -253,19 +260,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .s1 .tb{width:500px}
 .s2 .tb{width:808px}
 .s3 .tb{width:560px}
-.h2{font-size:30px}
+.h2{font-size:36px}
 .pp{font-size:14.5px}
-.hcol{top:74px}
-.hlogo{width:150px;margin-bottom:16px}
-.h1{font-size:38px}
-.hp{margin-top:10px;max-width:600px}
-.ctas{margin-top:16px}
-.btn-p,.btn-s{min-height:40px;padding:10px 18px;font-size:13px}
-.fronts{top:72vh;gap:12px}
-.front{width:230px;height:56px;padding:0 12px}
-.front .ic{width:32px;height:32px}
-.front .t1{font-size:14px}
-.front .t2{font-size:11.5px}
+.btn-p,.btn-s{min-height:46px;padding:11px 24px;font-size:15px}
 .credit{display:none}
 .panel{padding:14px 18px}
 .p2{width:396px}
@@ -340,12 +337,16 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .nav .nl{display:none}
 .btn-p.sm{margin-left:0}
 .tb{left:16px;right:16px;width:auto!important;top:72px}
-.h1{font-size:32px}
-.h2{font-size:26px}
+.h1{font-size:clamp(38px,11.4vw,56px)}
+.h2{font-size:clamp(28px,8vw,36px)}
 .pp{font-size:14px}
+.btn-p,.btn-s{min-height:50px;padding:13px 24px;font-size:16px}
+.hcol{padding:72px 16px 48px}
+.hcol .hp{font-size:17px}
+.ctas{margin-top:22px;gap:10px}
+.hcol .ctas{flex-direction:column;align-items:stretch;width:100%;max-width:400px;gap:12px}
+.hcol .btn-p,.hcol .btn-s{min-height:58px;padding:0 24px;font-size:18px}
 .panel{left:16px!important;right:16px!important;width:auto!important;top:auto!important;bottom:76px!important}
-.fronts{top:auto;bottom:72px;flex-direction:column;align-items:stretch;padding:0 16px}
-.front{width:auto}
 .also,.satw,.credit,.copy,.hint{display:none}
 .caps{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;border-top:0}
 .tk{grid-template-columns:auto minmax(0,1fr);column-gap:8px;padding:9px 10px;border:1px solid rgba(255,255,255,0.18);border-radius:8px;background:rgba(11,15,33,0.55)}
@@ -357,7 +358,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .stepsm{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:6px 0 0;padding:0;list-style:none;font-size:12px;color:rgba(255,255,255,0.7)}
 }
 @media (prefers-reduced-motion: reduce){
-.front,.btn-p,.rl-m i,.ty,.lay,.tk,.m,.wi li{transition:none}
+.btn-p,.rl-m i,.ty,.lay,.tk,.m,.wi li{transition:none}
 .wc.run::before{animation:none}
 .m.t .sp,.dots i{animation:none}
 .mk.on .b{animation:none}
@@ -394,3 +395,70 @@ background:radial-gradient(circle at 50% 45%,#ffffff 0,#cdd5e2 40%,#7d899e 100%)
 .sat3d .sig{animation:satPing 3.2s ease-out infinite}
 @keyframes satPing{0%{transform:translateY(0) scale(.4);opacity:.85}100%{transform:translateY(16px) scale(2.4);opacity:0}}
 @media (prefers-reduced-motion: reduce){.sat3d .rig,.sat3d .pn,.sat3d .led,.sat3d .sig{animation:none!important}.sat3d .led{opacity:.8}}
+
+/* ---------------------------------------------------------------- peças das estações (JourneyExtras.tsx) */
+@keyframes xIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Site: os tipos em lista na coluna do texto; as abas do painel ficam para o celular */
+.tylist .tk b{display:flex;align-items:center;color:rgba(255,255,255,0.5);transition:color .25s ease}
+.tylist .tk:hover b,.tylist .tk.on b{color:#fff}
+.tylist .tk .cd{color:rgba(255,255,255,0.74)}
+@media (min-width: 900px){.p1 .seg,.p2 .last{display:none}}
+
+/* Segurança: registro dos ataques sobre o planeta (o painel da cena já mostra o último; aqui fica o histórico) */
+.v2 .atk{left:var(--mx);right:auto;top:auto;bottom:104px;width:400px;padding:16px 18px}
+.v2 .atk .ph{margin-bottom:12px}
+.atk-tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-bottom:12px}
+.atk-tl{display:flex;flex-direction:column;gap:7px;font-size:12px;color:rgba(255,255,255,0.7)}
+.atk-tl b{margin-left:3px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+.atk-tl i{display:block;height:2px;border-radius:2px;background:rgba(255,255,255,0.12);overflow:hidden}
+.atk-tl i::after{content:'';display:block;height:100%;width:calc(var(--w,0) * 100%);border-radius:2px;background:#fff;transition:width .6s cubic-bezier(.16,1,.3,1)}
+.atk-ev{list-style:none;margin:0;padding:0}
+.atk-ev li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:13px;color:rgba(255,255,255,0.75);animation:xIn .5s cubic-bezier(.16,1,.3,1) both}
+.atk-ev li:not(:first-child){opacity:.62}
+.atk-et{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atk-et b{color:#fff;font-weight:600}
+.atk-et em{margin-left:8px;display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.atk-et em::before{content:'';display:block;width:6px;height:6px;border-radius:50%;background:#00D67A;box-shadow:0 0 6px rgba(0,214,122,0.8)}
+.atk-ew{font-size:11.5px;color:rgba(255,255,255,0.5);font-variant-numeric:tabular-nums}
+/* até onde o ataque chegou: um traço por camada, o último aceso é onde parou */
+.atk-depth{display:flex;gap:3px}
+.atk-depth i{display:block;width:10px;height:3px;border-radius:2px;background:rgba(255,255,255,0.18)}
+.atk-depth[data-l="0"] i:nth-child(1),.atk-depth[data-l="1"] i:nth-child(-n+2),.atk-depth[data-l="2"] i{background:rgba(255,255,255,0.45)}
+.atk-depth[data-l="0"] i:nth-child(1),.atk-depth[data-l="1"] i:nth-child(2),.atk-depth[data-l="2"] i:nth-child(3){background:#fff;box-shadow:0 0 6px rgba(225,236,255,0.8)}
+.atk-empty{margin:0;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:13px;line-height:1.5;color:rgba(255,255,255,0.72)}
+
+/* depoimentos: um por frente, acompanhando o item em foco */
+.proof{position:absolute;left:var(--mx);bottom:104px;z-index:2;margin:0;width:min(520px,calc(100% - 2 * var(--mx)))}
+/* véu escuro só atrás do texto: a frase fica legível sobre nuvens claras sem virar mais um cartão */
+.proof::before{content:'';position:absolute;left:-90px;right:-120px;top:-50px;bottom:-40px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(6,10,26,0.62),rgba(6,10,26,0))}
+.proof blockquote{margin:0;font-size:22px;line-height:1.36;font-weight:500;letter-spacing:-0.012em;color:#fff;text-wrap:pretty;text-shadow:0 1px 14px rgba(2,3,10,0.85);animation:xIn .6s cubic-bezier(.16,1,.3,1) both}
+.proof figcaption{display:flex;align-items:center;gap:12px;margin-top:16px}
+.proof-av{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.08);border:1px dashed rgba(255,255,255,0.4);color:rgba(255,255,255,0.7)}
+.proof-who{display:flex;flex-direction:column;gap:1px;font-size:14px;font-weight:600;color:#fff;text-shadow:0 1px 10px rgba(2,3,10,0.9)}
+.proof-who em{font-style:normal;font-weight:400;color:rgba(255,255,255,0.72)}
+.proof-who small{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:400;color:rgba(255,255,255,0.68)}
+.proof .tag{padding:2px 8px;font-size:9.5px}
+/* Segurança: o registro fica à esquerda; o depoimento vai para a direita do planeta, alinhado ao painel */
+.proof-lay{left:auto;right:24px;width:min(440px,calc(50% - var(--mx)))}
+@media (min-width: 1400px){.proof-lay{right:190px}}
+.proof-end{width:min(820px,calc(100% - 2 * var(--mx)))}
+.v2 .proof-end blockquote{font-size:18px}
+
+@media (max-height: 820px){
+.v2 .atk{bottom:96px;padding:12px 16px}
+.v2 .atk .ph{margin-bottom:8px}
+.atk-ev li:nth-child(n+3){display:none}
+.proof blockquote{font-size:19px}
+.proof figcaption{margin-top:10px}
+/* telas baixas: os depoimentos que disputam espaço com os painéis saem */
+.proof-ty{display:none}
+}
+@media (max-height: 700px){.proof-lay{display:none}}
+/* celular: a lista, o registro e os depoimentos não cabem junto do painel; vale a jornada enxuta */
+@media (max-width: 899px){
+.v2 .tylist,.atk,.proof{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+.atk-ev li,.proof blockquote{animation:none}
+}

@@ -266,7 +266,6 @@ export class JourneyEngine {
   pillRef = (el) => { this.pillEl = el; };
   heroLogoRef = (el) => { this.heroLogoEl = el; };
   heroColRef = (el) => { this.heroCol = el; };
-  frontsRef = (el) => { this.frontsEl = el; };
   introRef = (el) => { this.introEl = el; };
   introBgRef = (el) => { this.introBgEl = el; };
   introCvRef = (el) => { this.introCv = el; };
@@ -566,6 +565,7 @@ export class JourneyEngine {
     this.lay = i;
     this.layT = 0;
     if (user) this.layPicked = i;
+    this.emit('jr:sel', { kind: 'lay', i: i, user: !!user });
     if (!this.p2) return;
     Array.from(this.p2.querySelectorAll('[data-lay]')).forEach((el) => {
       const on = +el.getAttribute('data-lay') === i;
@@ -613,6 +613,7 @@ export class JourneyEngine {
       if (this.tags.length > 4) this.tags.shift();
     }
     if (m.user) this.attacks += 1;
+    this.emit('jr:stop', { type: m.type, layer: layer, user: !!m.user });
     const name = this.LAY[layer][0];
     this.setText(this.p2, 'last', m.user ? 'Seu ataque de ' + m.type + ' parou na ' + name + '.' : 'Ataque de ' + m.type + ' parado na ' + name + '.');
   }
@@ -855,6 +856,7 @@ export class JourneyEngine {
     this.tkE = 0;
     this.bm = null;
     if (user) this.tkPicked = i;
+    this.emit('jr:sel', { kind: 'tk', i: i, user: !!user });
     if (this.s3) {
       Array.from(this.s3.querySelectorAll('[data-tk]')).forEach((el) => {
         const on = +el.getAttribute('data-tk') === i;
@@ -1265,6 +1267,7 @@ export class JourneyEngine {
       this.setStep(this.spPicked >= 0 ? this.spPicked : 0, false);
     }
     this.saveDwell();
+    this.emit('jr:station', { k: k });
   }
   setType(i, user) {
     const p = this.p1;
@@ -1272,9 +1275,10 @@ export class JourneyEngine {
     this.ty = i;
     this.tyT = 0;
     if (user) this.tyPicked = i;
-    Array.from(p.querySelectorAll('[data-ty]')).forEach((el) => {
+    // the whole station, not only the panel: a variant may list the kinds of site in the text column too
+    Array.from((this.s1 || p).querySelectorAll('[data-ty]')).forEach((el) => {
       const on = +el.getAttribute('data-ty') === i;
-      if (el.classList.contains('ty')) el.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', on ? 'true' : 'false');
       if (on && el.classList.contains('mk')) {
         el.classList.remove('on');
         void el.offsetWidth;
@@ -1282,6 +1286,11 @@ export class JourneyEngine {
       el.classList.toggle('on', on);
     });
     for (let f = 0; f < 3; f++) this.setTextAttr(p, 'data-f', f, this.TY[i][f + 1]);
+    this.emit('jr:sel', { kind: 'ty', i: i, user: !!user });
+  }
+  // DOM events on the root (bubbling), for optional layers that react to the journey; nothing listens on the home
+  emit(name, detail) {
+    if (this.rootEl && typeof CustomEvent === 'function') this.rootEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: detail }));
   }
   setTextAttr(root, attr, v, txt) {
     const el = root && root.querySelector('[' + attr + '="' + v + '"]');
@@ -1492,7 +1501,7 @@ export class JourneyEngine {
       this.setLayer(+ly.getAttribute('data-lay'), true);
       return;
     }
-    if (this.k === 2 && this.lastG && this.lastG.Rc > 0 && !t.closest('a,button,input,label,.panel,.tb,.also,.hdr,.railw')) {
+    if (this.k === 2 && this.lastG && this.lastG.Rc > 0 && !t.closest('a,button,input,label,.panel,.tb,.also,.hdr,.railw,.proof')) {
       this.spawn(this.lastG, this.layGeo(this.lastG), { x: e.clientX, y: e.clientY });
       return;
     }
@@ -1506,7 +1515,7 @@ export class JourneyEngine {
       this.setTask(+tk.getAttribute('data-tk'), true);
       return;
     }
-    const ty = t.closest('.ty[data-ty]');
+    const ty = t.closest('.ty[data-ty],.tyr[data-ty]');
     if (ty) {
       this.setType(+ty.getAttribute('data-ty'), true);
       return;
@@ -1582,7 +1591,7 @@ export class JourneyEngine {
     this.iLetters.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
     this.iMarkLine.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
     const extra = this.s0 ? Array.from(this.s0.querySelectorAll('.credit')) : [];
-    this.iRest = (this.heroCol ? Array.from(this.heroCol.children).filter((el) => el !== L) : []).concat(this.frontsEl ? [this.frontsEl] : [], extra);
+    this.iRest = (this.heroCol ? Array.from(this.heroCol.children).filter((el) => el !== L) : []).concat(extra);
     this.iRest.forEach((el) => { el.style.opacity = '0'; el.style.transform = 'translateY(14px)'; });
     this.renderIntro(0);
     L.style.opacity = '1';

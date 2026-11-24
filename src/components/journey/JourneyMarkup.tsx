@@ -1,6 +1,7 @@
 // Marcação da jornada "Camadas", gerada a partir do protótipo (board Main v2, versão 43).
 // Os textos ficam aqui; o motor (engine.js) troca conteúdo, classes e posições em tempo real.
 import type { CSSProperties } from 'react';
+import { AttackLog, ProofBlock, SiteTypeList } from './JourneyExtras';
 
 export type JourneyVals = {
   trackH: string;
@@ -119,47 +120,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <a className="btn-s" href="#">Conhecer a ARCSEC</a>
               </div>
             </div>
-            <div ref={r("frontsRef")} className="fronts">
-              <button type="button" className="front" data-go="1">
-                <span className="ic">
-                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="3" width="20" height="14" rx="2"></rect>
-                    <line x1="8" y1="21" x2="16" y2="21"></line>
-                    <line x1="12" y1="17" x2="12" y2="21"></line>
-                  </svg>
-                </span>
-                <span>
-                  <span className="t1">Site</span>
-                  <span className="t2">na nuvem · 11 km</span>
-                </span>
-              </button>
-              <button type="button" className="front" data-go="2">
-                <span className="ic">
-                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                </span>
-                <span>
-                  <span className="t1">Cibersegurança</span>
-                  <span className="t2">na atmosfera · 100 km</span>
-                </span>
-              </button>
-              <button type="button" className="front" data-go="3">
-                <span className="ic">
-                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="8" width="18" height="12" rx="3"></rect>
-                    <path d="M12 8V4"></path>
-                    <circle cx="12" cy="3" r="1"></circle>
-                    <circle cx="9" cy="14" r="1"></circle>
-                    <circle cx="15" cy="14" r="1"></circle>
-                  </svg>
-                </span>
-                <span>
-                  <span className="t1">Agente de IA</span>
-                  <span className="t2">em órbita · 400 km</span>
-                </span>
-              </button>
-            </div>
             <p className="credit">Foto: 4300streetcar / Wikimedia Commons, CC BY 4.0 (editada e animada)</p>
           </section>
           <section ref={r("s1Ref")} className="sec s1" data-sec="1" aria-labelledby="t1">
@@ -174,6 +134,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               </span>
               <h2 id="t1" className="h2">Seu site, sob medida e no ar.</h2>
               <p className="pp">Rápido em qualquer tela, fácil de achar no Google e pronto para virar contato. Escolha um tipo e veja o seu tomar forma.</p>
+              <SiteTypeList />
             </div>
             <div ref={r("p1Ref")} className="panel p1 brw">
               <div className="seg" role="tablist" aria-label="Tipos de site">
@@ -293,6 +254,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </li>
               </ul>
             </div>
+            <ProofBlock kind="ty" />
             <div className="also">
               <span className="al">Também na nuvem</span>
               <span className="c">Sistemas sob medida</span>
@@ -346,6 +308,8 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <span data-k="last">As ameaças desta cena são uma simulação.</span>
               </p>
             </div>
+            <AttackLog />
+            <ProofBlock kind="lay" />
             <div className="also">
               <span className="al">Também nesta camada</span>
               <span className="c">Diagnóstico de segurança</span>
@@ -497,6 +461,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </div>
               </div>
             </div>
+            <ProofBlock kind="tk" />
             <div className="also">
               <span className="al">Também em órbita</span>
               <span className="c">Automação de processos</span>
@@ -583,6 +548,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <button type="button" className="lnk" data-go="3">ou fale antes com o nosso agente</button>
               </div>
             </div>
+            <ProofBlock kind="end" />
             <div className="also">
               <span className="al">Também fazemos</span>
               <span className="c">Infraestrutura e suporte</span>
