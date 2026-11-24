@@ -375,6 +375,16 @@ export class JourneyEngine {
     const sag = G.Rc > 0 ? G.Rc - Math.sqrt(Math.max(G.Rc * G.Rc - dx * dx, 0)) : 0;
     return G.apex + sag + G.tilt * dx;
   }
+  // Wide layout: panels hang from the scene. Phones, and any screen too short for that (landscape phones), stack the
+  // text and the panel instead (journey.css, max-width 899 and the landscape max-height 500 block).
+  isWide(W, H) {
+    return W >= 900 && !(H <= 500 && W > H);
+  }
+  // Right gutter of the panels: clear of the altitude rail (≥1400) and, on very wide screens, close to the content
+  // column (--mx) instead of drifting to the far edge.
+  gutR(W) {
+    return W >= 1400 ? Math.max(190, Math.max(32, W / 2 - 608) - 160) : 24;
+  }
   hub(G) {
     const x = G.vw / 2 + 609.5 * G.s - G.drift * (0.3 + 0.7 * 0.838);
     return { x: x, y: this.limbY(G, x) + (575 + 669.5 * G.s - G.apex0) / G.c };
@@ -477,14 +487,14 @@ export class JourneyEngine {
       // Not `visibility:hidden` — keyboard focus must still reach a hidden station (onFocus brings it in).
       if (!this.legacy) el.classList.toggle('off', v === 0);
     }
-    const wide = W >= 900, short = H < 700, ov = this.ovP || {};
+    const wide = this.isWide(W, H), short = H < 700, ov = this.ovP || {}, gut = this.gutR(W);
     const tbR = this.tbR || [0, 0, 0, 0, 0];
     if (wide) {
       // 1 · Site: the panel grows out of the cloud node ("seu site, no ar")
       if (vis[1] > 0.001) {
         const hb = this.hub(G), nx = hb.x, ny = hb.y - 10;
         const pw = (this.p1 && this.p1.offsetWidth) || 420;
-        const left = Math.max(tbR[1] + 24, Math.min(nx - 302, W - pw - (W >= 1400 ? 190 : 24)));
+        const left = Math.max(tbR[1] + 24, Math.min(nx - 302, W - pw - gut));
         const pb = ny - (short ? 90 : 100);
         this.place(this.p1, left, null, H - pb);
         this.leader(ov['1'], nx, ny, Math.max(left + 16, Math.min(left + pw - 16, nx - 50)), pb);
@@ -494,14 +504,16 @@ export class JourneyEngine {
         const Lg = this.layGeo(G);
         const nx = W * 0.83, ny = this.arcY(Lg, this.lay, nx);
         const pw = (this.p2 && this.p2.offsetWidth) || 400;
-        const left = Math.max(tbR[2] + 16, Math.min(nx - 312, W - pw - (W >= 1400 ? 190 : 24)));
+        const left = Math.max(tbR[2] + 16, Math.min(nx - 312, W - pw - gut));
         const lx = Math.max(left + 16, Math.min(left + pw - 16, nx - 40));
         if (short) {
           const top = this.limbY(G, nx) + 34;
           this.place(this.p2, left, top, null);
           this.leader(ov['2'], nx, ny, lx, top);
         } else {
-          const pb = this.arcY(Lg, 0, nx) - 30;
+          // hangs above the outer layer, but never under the header (laptops around 720-770px tall)
+          const ph = (this.p2 && this.p2.offsetHeight) || 260, top0 = (this.hdrH || 64) + 10;
+          const pb = Math.max(this.arcY(Lg, 0, nx) - 30, top0 + ph);
           this.place(this.p2, left, null, H - pb);
           this.leader(ov['2'], nx, ny, lx, pb);
         }
@@ -511,7 +523,7 @@ export class JourneyEngine {
       // 4 · Começar: the project panel on the right; the steps light up the planet's rim (drawn in the fx canvas)
       if (vis[4] > 0.001) {
         const p = this.p4, pw = (p && p.offsetWidth) || 384, ph = (p && p.offsetHeight) || 330;
-        const pl = Math.max((tbR[4] || 0) + 24, W - pw - (W >= 1400 ? 190 : 24));
+        const pl = Math.max((tbR[4] || 0) + 24, W - pw - gut);
         this.place(p, pl, Math.max((this.hdrH || 64) + 10, Math.min(H * 0.22, this.limbY(G, pl) - 24 - ph)), null);
       }
     } else {
@@ -621,7 +633,7 @@ export class JourneyEngine {
     const cv = this.fxEl, ctx = this.fxCtx;
     if (!cv || !ctx || !G) return;
     const vis = this.vis || [0, 0, 0, 0, 0];
-    const v2 = G.Rc > 0 ? vis[2] : 0, v3 = G.Rc > 0 && this.ag ? vis[3] : 0, v4 = G.Rc > 0 && G.vw >= 900 ? vis[4] : 0;
+    const v2 = G.Rc > 0 ? vis[2] : 0, v3 = G.Rc > 0 && this.ag ? vis[3] : 0, v4 = G.Rc > 0 && this.isWide(G.vw, G.vh) ? vis[4] : 0;
     if (v2 < 0.01 && this.secOn) {
       this.secOn = false;
       this.thr = [];
@@ -694,14 +706,18 @@ export class JourneyEngine {
     ctx.strokeStyle = 'rgba(240,246,255,0.75)';
     ctx.stroke();
     ctx.restore();
-    // layer names on the left edge
+    // layer names on the left edge, just above each layer; below it when the text block would cover them,
+    // and none at all when neither fits (short screens, landscape phones: the panel already names the layers)
     ctx.font = '600 10px ' + this.font;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '1.6px';
     ctx.textAlign = 'left';
-    const lx = Math.max(16, W * 0.06);
-    for (let i = 0; i < 3; i++) {
+    const lx = Math.max(16, W * 0.06), tR = (this.tbR && this.tbR[2]) || 0, tB = (this.tbB && this.tbB[2]) || 0;
+    const ly = [0, 1, 2].map((i) => this.arcY(L, i, lx));
+    const hit = (d) => lx < tR && ly.some((y) => y + d - 10 < tB + 6);
+    const off = !hit(-6) ? -6 : !hit(14) ? 14 : null;
+    for (let i = 0; off !== null && i < 3; i++) {
       ctx.fillStyle = i === sel ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.42)';
-      ctx.fillText('0' + (i + 1) + '  ' + this.LAY[i][0].toUpperCase(), lx, this.arcY(L, i, lx) - 6);
+      ctx.fillText('0' + (i + 1) + '  ' + this.LAY[i][0].toUpperCase(), lx, ly[i] + off);
     }
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     if (this.reduce) {
@@ -837,7 +853,7 @@ export class JourneyEngine {
     const p = this.p3, pw = (p && p.offsetWidth) || 384, ph = (p && p.offsetHeight) || 380;
     const sc = short ? 1.2 : 1.5, hdr = this.hdrH || 64;
     const lr = this.capR || tbR[3] || 0, hb = this.h2B || 0;
-    const pl = Math.max(lr + 140, W - pw - (W >= 1400 ? 190 : 24));
+    const pl = Math.max(lr + 140, W - pw - this.gutR(W));
     // the agent sits between the list and the panel, below the heading, high enough for its beam to read
     const ax = (lr + pl) / 2, ly = this.limbY(G, ax);
     const ay = Math.min(ly - (short ? 96 : 120), Math.max(hb + 40 * sc, ly - H * (short ? 0.27 : 0.3)));
