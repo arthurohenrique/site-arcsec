@@ -338,6 +338,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .btn-p.sm{margin-left:0}
 .tb{left:16px;right:16px;width:auto!important;top:72px}
 .h1{font-size:clamp(38px,11.4vw,56px)}
+/* celular: cada frente na sua linha */
+.h1i{display:block}
+.h1 br{display:none}
 .h2{font-size:clamp(28px,8vw,36px)}
 .pp{font-size:14px}
 .btn-p,.btn-s{min-height:50px;padding:13px 24px;font-size:16px}

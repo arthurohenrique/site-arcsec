@@ -104,9 +104,9 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </g>
               </svg>
               <h1 id="t0" className="h1">
-                Do site à IA, com segurança
+                <span className="h1i">Sites.</span> <span className="h1i">Segurança.</span> <span className="h1i">IA.</span>
                 <br />
-                <span className="gr">em cada camada.</span>
+                <span className="gr">Três frentes, uma equipe.</span>
               </h1>
               <p className="pp hp">A ARCSEC cria sites que performam, protege a sua operação e coloca agentes de IA para trabalhar pela sua empresa.</p>
               <div className="ctas">

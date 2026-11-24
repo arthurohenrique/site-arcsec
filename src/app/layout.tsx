@@ -10,12 +10,12 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: 'ARCSEC Tecnologia — Do site à IA, com segurança em cada camada',
+  title: 'ARCSEC Tecnologia — Sites, segurança e IA',
   description:
     'A ARCSEC cria sites que performam, protege a sua operação e coloca agentes de IA para trabalhar pela sua empresa. Diagnóstico gratuito de 30 minutos.',
   openGraph: {
     title: 'ARCSEC Tecnologia',
-    description: 'Do site à IA, com segurança em cada camada.',
+    description: 'Sites. Segurança. IA. Três frentes, uma equipe.',
     locale: 'pt_BR',
     type: 'website',
   },
