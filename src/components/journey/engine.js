@@ -405,6 +405,24 @@ export class JourneyEngine {
     el.style.top = top == null ? 'auto' : Math.round(top) + 'px';
     el.style.bottom = bottom == null ? 'auto' : Math.round(bottom) + 'px';
   }
+  // Começar: the testimonial sits between the planet's rim and the "também fazemos" strip. The rim and the step labels
+  // under it are drawn in the fx canvas (drawEnd), so only the engine knows where they are: when the quote would touch
+  // them, it steps out (data-rim, which React leaves alone) instead of covering the route. The label of any step can be
+  // in focus, so all four count, and the quote does not blink as the steps advance.
+  fitEndProof(G, W) {
+    const q = this.endQ;
+    if (!q) return;
+    let floor = Math.max(this.limbY(G, q.l), this.limbY(G, q.r)) + 10;
+    [0.2, 0.4, 0.6, 0.8].forEach((f) => {
+      const x = W * f;
+      if (x + 100 > q.l && x - 100 < q.r) floor = Math.max(floor, this.limbY(G, x) + 33 + 8);
+    });
+    const off = floor > q.t ? '0' : '';
+    if (q.el.dataset.rim !== off) {
+      if (off) q.el.dataset.rim = off;
+      else delete q.el.dataset.rim;
+    }
+  }
   unplace(el) {
     if (!el || el._pk === 'm') return;
     el._pk = 'm';
@@ -499,24 +517,18 @@ export class JourneyEngine {
         this.place(this.p1, left, null, H - pb);
         this.leader(ov['1'], nx, ny, Math.max(left + 16, Math.min(left + pw - 16, nx - 50)), pb);
       }
-      // 2 · Cibersegurança: the panel hangs from the defence layer in focus
+      // 2 · Cibersegurança: the sky belongs to the threats, so the panel sits on the planet, under the rim, and its
+      // leader climbs to the defence layer in focus. Only when the screen is too short for that does it ride up over
+      // the layers (never past the bottom edge).
       if (vis[2] > 0.001 && G.Rc > 0) {
         const Lg = this.layGeo(G);
         const nx = W * 0.83, ny = this.arcY(Lg, this.lay, nx);
-        const pw = (this.p2 && this.p2.offsetWidth) || 400;
+        const pw = (this.p2 && this.p2.offsetWidth) || 400, ph = (this.p2 && this.p2.offsetHeight) || 260;
         const left = Math.max(tbR[2] + 16, Math.min(nx - 312, W - pw - gut));
         const lx = Math.max(left + 16, Math.min(left + pw - 16, nx - 40));
-        if (short) {
-          const top = this.limbY(G, nx) + 34;
-          this.place(this.p2, left, top, null);
-          this.leader(ov['2'], nx, ny, lx, top);
-        } else {
-          // hangs above the outer layer, but never under the header (laptops around 720-770px tall)
-          const ph = (this.p2 && this.p2.offsetHeight) || 260, top0 = (this.hdrH || 64) + 10;
-          const pb = Math.max(this.arcY(Lg, 0, nx) - 30, top0 + ph);
-          this.place(this.p2, left, null, H - pb);
-          this.leader(ov['2'], nx, ny, lx, pb);
-        }
+        const top = Math.max((this.hdrH || 64) + 10, Math.min(this.limbY(G, nx) + 34, H - ph - 24));
+        this.place(this.p2, left, top, null);
+        this.leader(ov['2'], nx, ny, lx, top);
       }
       // 3 · Agente de IA: the agent is a satellite between the text and the panel, its systems ride nearby orbits
       if (vis[3] > 0.001 && G.Rc > 0) this.placeAgent(G, W, H, short, tbR, ov);
@@ -525,6 +537,7 @@ export class JourneyEngine {
         const p = this.p4, pw = (p && p.offsetWidth) || 384, ph = (p && p.offsetHeight) || 330;
         const pl = Math.max((tbR[4] || 0) + 24, W - pw - gut);
         this.place(p, pl, Math.max((this.hdrH || 64) + 10, Math.min(H * 0.22, this.limbY(G, pl) - 24 - ph)), null);
+        this.fitEndProof(G, W);
       }
     } else {
       this.unplace(this.p1);
@@ -608,7 +621,7 @@ export class JourneyEngine {
     const dx = tx - x0, dy = ty - y0, len = Math.max(1, Math.hypot(dx, dy)), sp = at ? 720 : 380 + Math.random() * 260;
     const r = Math.random();
     const stop = at ? (r < 0.5 ? 0 : r < 0.85 ? 1 : 2) : (r < 0.62 ? 0 : r < 0.89 ? 1 : 2);
-    this.thr.push({ x: x0, y: y0, age: 0, vx: dx / len * sp, vy: dy / len * sp, stop: stop, len: 0.16 + Math.random() * 0.08, user: !!at, type: this.THR[Math.floor(Math.random() * this.THR.length)] });
+    this.thr.push({ x: x0, y: y0, age: 0, vx: dx / len * sp, vy: dy / len * sp, stop: stop, len: 0.3 + Math.random() * 0.14, user: !!at, type: this.THR[Math.floor(Math.random() * this.THR.length)] });
   }
   impact(m, layer, L) {
     const phi = Math.asin(Math.max(-1, Math.min(1, (m.x - L.cx) / L.r[layer])));
@@ -706,20 +719,7 @@ export class JourneyEngine {
     ctx.strokeStyle = 'rgba(240,246,255,0.75)';
     ctx.stroke();
     ctx.restore();
-    // layer names on the left edge, just above each layer; below it when the text block would cover them,
-    // and none at all when neither fits (short screens, landscape phones: the panel already names the layers)
-    ctx.font = '600 10px ' + this.font;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.6px';
-    ctx.textAlign = 'left';
-    const lx = Math.max(16, W * 0.06), tR = (this.tbR && this.tbR[2]) || 0, tB = (this.tbB && this.tbB[2]) || 0;
-    const ly = [0, 1, 2].map((i) => this.arcY(L, i, lx));
-    const hit = (d) => lx < tR && ly.some((y) => y + d - 10 < tB + 6);
-    const off = !hit(-6) ? -6 : !hit(14) ? 14 : null;
-    for (let i = 0; off !== null && i < 3; i++) {
-      ctx.fillStyle = i === sel ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.42)';
-      ctx.fillText('0' + (i + 1) + '  ' + this.LAY[i][0].toUpperCase(), lx, ly[i] + off);
-    }
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    // (no layer names on the canvas: the panel names them, and the scene is left to the threats)
     if (this.reduce) {
       ctx.globalAlpha = 1;
       return;
@@ -764,28 +764,43 @@ export class JourneyEngine {
         this.thr.splice(k, 1);
         continue;
       }
+      // the threat is the star of this station: a long warm trail (a wide faint glow under a bright core),
+      // a halo around the head and a white-hot point
       m.age += dt;
       const fa = Math.min(1, m.age / 0.25);
       const tl = m.len * fa, tx = m.x - m.vx * tl, ty = m.y - m.vy * tl;
-      const g = ctx.createLinearGradient(tx, ty, m.x, m.y);
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.8, 'rgba(255,240,222,' + (0.5 * fa).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,255,255,' + (0.95 * fa).toFixed(3) + ')');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = m.user ? 2.6 : 1.8;
+      const w = m.user ? 1.35 : 1;
       ctx.lineCap = 'round';
+      const gw = ctx.createLinearGradient(tx, ty, m.x, m.y);
+      gw.addColorStop(0, 'rgba(255,120,60,0)');
+      gw.addColorStop(1, 'rgba(255,150,90,' + (0.28 * fa).toFixed(3) + ')');
+      ctx.strokeStyle = gw;
+      ctx.lineWidth = 7 * w;
       ctx.beginPath();
       ctx.moveTo(tx, ty);
       ctx.lineTo(m.x, m.y);
       ctx.stroke();
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,236,210,0.95)';
-      ctx.shadowBlur = 8;
+      const g = ctx.createLinearGradient(tx, ty, m.x, m.y);
+      g.addColorStop(0, 'rgba(255,170,110,0)');
+      g.addColorStop(0.65, 'rgba(255,196,150,' + (0.6 * fa).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,255,255,' + fa.toFixed(3) + ')');
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2.4 * w;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(m.x, m.y);
+      ctx.stroke();
+      const hr = 13 * w, hg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, hr);
+      hg.addColorStop(0, 'rgba(255,214,170,' + (0.75 * fa).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(255,150,90,0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, hr, 0, 6.283);
+      ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(m.x, m.y, m.user ? 2.6 : 1.8, 0, 6.283);
+      ctx.arc(m.x, m.y, 2.6 * w, 0, 6.283);
       ctx.fill();
-      ctx.restore();
     }
     // impacts: a flash on the layer, a short glow along it, sparks
     for (let k = this.fla.length - 1; k >= 0; k--) {
@@ -1418,6 +1433,9 @@ export class JourneyEngine {
     this.h2B = h2 ? tb3.offsetTop + h2.offsetTop + h2.offsetHeight : 0;
     const h = this.rootEl && this.rootEl.querySelector('.hdr');
     this.hdrH = h ? h.offsetHeight : 64;
+    // Começar's testimonial: measured here (on resize), not per frame, so fitEndProof never forces a layout
+    const eq = this.s4 && this.s4.querySelector('.proof-end');
+    this.endQ = eq && eq.offsetParent ? { el: eq, l: eq.offsetLeft, r: eq.offsetLeft + eq.offsetWidth, t: eq.offsetTop } : null;
     [this.p1, this.p2, this.p3, this.p4].forEach((p) => { if (p) p._pk = null; });
     if (this.ovP && this.ovP['4'] && this.ovP['4'].rb) this.ovP['4'].rb.setAttribute('d', '');
     if (!this.ro && window.ResizeObserver && this.rootEl) {
@@ -1606,8 +1624,7 @@ export class JourneyEngine {
     this.iMarkLine = Array.from(L.querySelectorAll('.lms'));
     this.iLetters.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
     this.iMarkLine.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
-    const extra = this.s0 ? Array.from(this.s0.querySelectorAll('.credit')) : [];
-    this.iRest = (this.heroCol ? Array.from(this.heroCol.children).filter((el) => el !== L) : []).concat(extra);
+    this.iRest = this.heroCol ? Array.from(this.heroCol.children).filter((el) => el !== L) : [];
     this.iRest.forEach((el) => { el.style.opacity = '0'; el.style.transform = 'translateY(14px)'; });
     this.renderIntro(0);
     L.style.opacity = '1';
@@ -2076,10 +2093,10 @@ export class JourneyEngine {
     B.gs = 0;
     B.gn = 0;
   }
-  // Performance overlay: always in development, with ?perf in production. ?legacy reproduces the old budget
-  // (fixed resolution, stage at full rate, preserved buffer, blurred panel) for side-by-side comparison.
+  // Performance overlay: off by default (development included), only with ?perf in the URL. ?legacy reproduces the old
+  // budget (fixed resolution, stage at full rate, preserved buffer, blurred panel) for side-by-side comparison.
   hudInit() {
-    let on = process.env.NODE_ENV !== 'production';
+    let on = false;
     try {
       const q = window.location.search;
       if (/[?&]perf=0(&|$)/.test(q)) on = false;

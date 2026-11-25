@@ -69,7 +69,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .hcol .ctas{margin-top:clamp(26px,4.6vh,54px);gap:16px}
 .hcol .btn-p,.hcol .btn-s{min-height:clamp(52px,6.6vh,72px);padding:0 clamp(28px,2.4vw,44px);font-size:clamp(17px,min(1.5vw,2vh),22px)}
 .hcol .btn-p svg{width:1.05em;height:1.05em}
-.credit{position:absolute;right:32px;top:84px;margin:0;font-size:11px;color:rgba(255,255,255,0.62);z-index:2}
 
 .panel{position:absolute;right:180px;top:200px;width:420px;box-sizing:border-box;padding:20px 22px;border-radius:12px;background:linear-gradient(145deg,rgba(23,33,66,0.88) 0%,rgba(11,15,33,0.9) 100%);border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 40px rgba(2,3,10,0.45);z-index:3}
 /* sem backdrop-filter: o fundo já é ~90% opaco (o blur quase não aparecia) e, sobre o palco animado, era refeito a cada quadro */
@@ -240,6 +239,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .intro-on .intro{display:block}
 .intro-on .sec.s0{z-index:31}
 .intro-on .hlogo{opacity:0}
+/* o resto da abertura (título, texto, botões) também fica oculto desde o primeiro quadro: o motor só o
+   assume em startIntro, depois da hidratação, e o estilo inline que ele aplica prevalece sobre esta regra */
+.intro-on .hcol > :not(.hlogo){opacity:0}
 .intro-on .railw{opacity:0}
 .ibg{position:absolute;inset:0;background:rgba(2,3,10,1)}
 .imark{position:absolute;left:0;top:0;display:block;overflow:visible;transform-origin:140px 140px;filter:blur(0.7px);opacity:0}
@@ -263,7 +265,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .h2{font-size:36px}
 .pp{font-size:14.5px}
 .btn-p,.btn-s{min-height:46px;padding:11px 24px;font-size:15px}
-.credit{display:none}
 .panel{padding:14px 18px}
 .p2{width:396px}
 .ph{margin-bottom:8px}
@@ -351,7 +352,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .panel{position:relative;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;flex:none;margin-top:auto}
 .thr{height:clamp(110px,22vh,238px)}
 .bview{height:clamp(96px,19vh,196px)}
-.also,.satw,.credit,.copy,.hint{display:none}
+.also,.satw,.copy,.hint{display:none}
 .caps{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;border-top:0}
 .tk{grid-template-columns:auto minmax(0,1fr);column-gap:8px;padding:9px 10px;border:1px solid rgba(255,255,255,0.18);border-radius:8px;background:rgba(11,15,33,0.55)}
 .tk .ct{font-size:13px;white-space:normal}
@@ -462,28 +463,11 @@ background:radial-gradient(circle at 50% 45%,#ffffff 0,#cdd5e2 40%,#7d899e 100%)
 .tylist .tk .cd{color:rgba(255,255,255,0.74)}
 @media (min-width: 900px){.p1 .seg,.p2 .last{display:none}}
 
-/* Segurança: registro dos ataques sobre o planeta (o painel da cena já mostra o último; aqui fica o histórico) */
-.v2 .atk{left:var(--mx);right:auto;top:auto;bottom:104px;width:400px;padding:16px 18px}
-.v2 .atk .ph{margin-bottom:12px}
-.atk-tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-bottom:12px}
-.atk-tl{display:flex;flex-direction:column;gap:7px;font-size:12px;color:rgba(255,255,255,0.7)}
-.atk-tl b{margin-left:3px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
-.atk-tl i{display:block;height:2px;border-radius:2px;background:rgba(255,255,255,0.12);overflow:hidden}
-.atk-tl i::after{content:'';display:block;height:100%;width:calc(var(--w,0) * 100%);border-radius:2px;background:#fff;transition:width .6s cubic-bezier(.16,1,.3,1)}
-.atk-ev{list-style:none;margin:0;padding:0}
-.atk-ev li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:13px;color:rgba(255,255,255,0.75);animation:xIn .5s cubic-bezier(.16,1,.3,1) both}
-.atk-ev li:not(:first-child){opacity:.62}
-.atk-et{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.atk-et b{color:#fff;font-weight:600}
-.atk-et em{margin-left:8px;display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff}
-.atk-et em::before{content:'';display:block;width:6px;height:6px;border-radius:50%;background:#00D67A;box-shadow:0 0 6px rgba(0,214,122,0.8)}
-.atk-ew{font-size:11.5px;color:rgba(255,255,255,0.5);font-variant-numeric:tabular-nums}
-/* até onde o ataque chegou: um traço por camada, o último aceso é onde parou */
-.atk-depth{display:flex;gap:3px}
-.atk-depth i{display:block;width:10px;height:3px;border-radius:2px;background:rgba(255,255,255,0.18)}
-.atk-depth[data-l="0"] i:nth-child(1),.atk-depth[data-l="1"] i:nth-child(-n+2),.atk-depth[data-l="2"] i{background:rgba(255,255,255,0.45)}
-.atk-depth[data-l="0"] i:nth-child(1),.atk-depth[data-l="1"] i:nth-child(2),.atk-depth[data-l="2"] i:nth-child(3){background:#fff;box-shadow:0 0 6px rgba(225,236,255,0.8)}
-.atk-empty{margin:0;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:13px;line-height:1.5;color:rgba(255,255,255,0.72)}
+/* Segurança: quantos ataques cada camada parou, na própria linha da camada (o céu fica livre para os meteoros) */
+.lay{grid-template-columns:28px minmax(0,1fr) auto}
+.lay .ld{grid-column:2 / 4}
+.lc{font-size:11.5px;color:rgba(255,255,255,0.55);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lc b{color:#fff;font-weight:700}
 
 /* depoimentos: um por frente, acompanhando o item em foco */
 .proof{position:absolute;left:var(--mx);bottom:104px;z-index:2;margin:0;width:min(520px,calc(50% - var(--mx)))}
@@ -491,33 +475,45 @@ background:radial-gradient(circle at 50% 45%,#ffffff 0,#cdd5e2 40%,#7d899e 100%)
 .proof::before{content:'';position:absolute;left:-90px;right:-120px;top:-50px;bottom:-40px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(6,10,26,0.62),rgba(6,10,26,0))}
 .proof blockquote{margin:0;font-size:22px;line-height:1.36;font-weight:500;letter-spacing:-0.012em;color:#fff;text-wrap:pretty;text-shadow:0 1px 14px rgba(2,3,10,0.85);animation:xIn .6s cubic-bezier(.16,1,.3,1) both}
 .proof figcaption{display:flex;align-items:center;gap:12px;margin-top:16px}
-.proof-av{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.08);border:1px dashed rgba(255,255,255,0.4);color:rgba(255,255,255,0.7)}
+.proof figcaption{animation:xIn .6s .08s cubic-bezier(.16,1,.3,1) both}
+.proof-av{flex:none;display:block;width:40px;height:40px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(255,255,255,0.55);box-shadow:0 2px 12px rgba(2,3,10,0.5)}
 .proof-who{display:flex;flex-direction:column;gap:1px;font-size:14px;font-weight:600;color:#fff;text-shadow:0 1px 10px rgba(2,3,10,0.9)}
 .proof-who em{font-style:normal;font-weight:400;color:rgba(255,255,255,0.72)}
 .proof-who small{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:400;color:rgba(255,255,255,0.68)}
 .proof .tag{padding:2px 8px;font-size:9.5px}
-/* Segurança: o registro fica à esquerda; o depoimento vai para a direita do planeta, alinhado ao painel */
-.proof-lay{left:auto;right:24px;width:min(440px,calc(50% - var(--mx)))}
-@media (min-width: 1400px){.proof-lay{right:max(190px,calc(var(--mx) - 160px))}}
-.proof-end{width:min(820px,calc(100% - 2 * var(--mx)))}
-.v2 .proof-end blockquote{font-size:18px}
+/* Site e Agente: na coluna do texto, logo abaixo da lista, em tom de nota (menor e com fio à esquerda) para não competir com ela */
+.tb .proof{position:relative;left:auto;bottom:auto;width:100%;max-width:540px;margin:14px 0 0;padding-left:16px;border-left:2px solid rgba(255,255,255,0.26)}
+.tb .proof::before{left:-60px;right:-60px;top:-28px;bottom:-28px}
+.tb .proof blockquote{font-size:17px;line-height:1.45;font-weight:400;letter-spacing:0;color:rgba(255,255,255,0.9)}
+.tb .proof figcaption{margin-top:10px;gap:10px}
+.tb .proof .proof-av{width:32px;height:32px}
+.tb .proof .proof-who{font-size:13px}
+.proof[data-fit="0"],.proof[data-rim="0"]{visibility:hidden}
+/* Segurança e Começar: o depoimento vira uma faixa baixa e compacta, em tom de nota: retrato à esquerda, frase em corpo de
+   texto e assinatura numa linha só. Em Segurança a cena é dos meteoros, e ele não pode disputar com eles;
+   em Começar a lista de etapas já encosta na borda do planeta (onde corre a rota), então ele fica entre a borda e o "também fazemos". */
+.proof-lay,.proof-end{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:6px;align-items:center}
+.proof-lay::before,.proof-end::before{top:-30px;bottom:-26px}
+.proof-lay figcaption,.proof-end figcaption{display:contents}
+.proof-lay .proof-av,.proof-end .proof-av{grid-column:1;grid-row:1 / span 2;align-self:start;width:40px;height:40px}
+.v2 .proof-lay blockquote,.v2 .proof-end blockquote{grid-column:2;grid-row:1;font-size:16px;line-height:1.45;font-weight:400;letter-spacing:0;color:rgba(255,255,255,0.9)}
+.proof-lay .proof-who,.proof-end .proof-who{grid-column:2;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 12px;font-size:12.5px}
+/* Segurança: no pé esquerdo, sobre o planeta; o céu fica para os meteoros e a direita para o painel de camadas */
+.proof-lay{width:min(460px,calc(50% - var(--mx) - 24px))}
+.proof-end{bottom:106px;width:min(780px,calc(100% - 2 * var(--mx)))}
 
 @media (max-height: 820px){
-.v2 .atk{bottom:96px;padding:12px 16px}
-.v2 .atk .ph{margin-bottom:8px}
-.atk-ev li:nth-child(n+3){display:none}
 .proof blockquote{font-size:19px}
 .proof figcaption{margin-top:10px}
-/* telas baixas: os depoimentos que disputam espaço com os painéis saem */
-.proof-ty{display:none}
+.proof-lay{bottom:96px}
 }
 @media (max-height: 700px){.proof-lay{display:none}}
-/* celular: a lista, o registro e os depoimentos não cabem junto do painel; vale a jornada enxuta */
+/* celular: a lista e os depoimentos não cabem junto do painel; vale a jornada enxuta */
 @media (max-width: 899px){
-.v2 .tylist,.atk,.proof{display:none}
+.v2 .tylist,.proof{display:none}
 }
 @media (prefers-reduced-motion: reduce){
-.atk-ev li,.proof blockquote{animation:none}
+.proof blockquote,.proof figcaption{animation:none}
 }
 
 /* ---------------------------------------------------------------- celular deitado (tela baixa e larga)
@@ -548,7 +544,7 @@ background:radial-gradient(circle at 50% 45%,#ffffff 0,#cdd5e2 40%,#7d899e 100%)
 .tk.on::before{display:none}
 .tk.on b,.tk.on .ct{color:#0b0f21}
 .panel{position:absolute;left:auto!important;right:var(--mx)!important;top:66px!important;bottom:auto!important;width:calc(56% - var(--mx) - 16px)!important;margin:0;padding:12px 14px}
-.v2 .tylist,.v2 .atk,.proof,.also,.satw,.credit,.copy,.rail,.pill,.stepsm{display:none}
+.v2 .tylist,.proof,.also,.satw,.copy,.rail,.pill,.stepsm{display:none}
 .p1 .seg,.p2 .last{display:flex}
 .seg{display:flex;flex-wrap:wrap;margin-bottom:8px;border-radius:14px}
 .ty{padding:5px 7px;font-size:11px;border-radius:10px}

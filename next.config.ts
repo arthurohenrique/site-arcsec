@@ -33,6 +33,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // sem o selo "N" do Next no canto da tela em desenvolvimento: a jornada é revisada como fica no ar
+  devIndicators: false,
   turbopack: { root: path.join(__dirname) },
   // O motor da jornada é imperativo (WebGL + canvas). O modo estrito montaria duas vezes em desenvolvimento
   // e perderia o contexto WebGL na desmontagem de teste.

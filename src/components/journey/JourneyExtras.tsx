@@ -2,10 +2,10 @@
 
 // Peças das estações que preenchem os vazios da jornada:
 // - Site: os tipos de site em lista na coluna do texto (como as listas do Agente e do Começar);
-// - Segurança: o registro dos ataques que a cena simula, sobre o planeta;
+// - Segurança: quantos ataques cada camada parou, dentro do próprio painel (o céu fica livre para os meteoros);
 // - em cada frente: um depoimento que acompanha o item em foco.
 // Os componentes só escutam os eventos do motor (jr:sel, jr:stop); quem move a cena continua sendo o motor.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 type Kind = 'ty' | 'lay' | 'tk';
 type Sel = { kind: Kind; i: number; user: boolean };
@@ -98,109 +98,128 @@ export function SiteTypeList() {
   );
 }
 
-// ---------------------------------------------------------------- Segurança: registro dos ataques
+// ---------------------------------------------------------------- Segurança: contagem por camada
 
-type Ev = Stop & { id: number; t: number };
-
-function ago(now: number, t: number) {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 3) return 'agora';
-  if (s < 60) return 'há ' + s + ' s';
-  return 'há ' + Math.floor(s / 60) + ' min';
-}
-
-// O planeta da Segurança vira o registro do que a cena simula: cada ataque, até onde chegou e onde parou.
-export function AttackLog() {
-  const [ev, setEv] = useState<Ev[]>([]);
-  const [tally, setTally] = useState([0, 0, 0]);
-  const [now, setNow] = useState(0);
-  const seq = useRef(0);
+// A cena da Segurança é dos meteoros: em vez de um cartão de registro na frente do planeta, cada camada do painel
+// mostra quantos ataques parou. O nome de cada ataque já aparece no ponto do impacto (motor, drawSec).
+export function LayCount({ i }: { i: number }) {
+  const [n, setN] = useState(0);
   useJourney<Stop>('jr:stop', (d) => {
-    const t = Date.now();
-    seq.current += 1;
-    const id = seq.current;
-    setEv((list) => [{ ...d, id, t }, ...list].slice(0, 4));
-    setTally((c) => c.map((v, i) => (i === d.layer ? v + 1 : v)));
-    setNow(t);
+    if (d.layer === i) setN((v) => v + 1);
   });
-  const live = ev.length > 0;
-  useEffect(() => {
-    if (!live) return;
-    const h = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(h);
-  }, [live]);
-  const max = Math.max(1, ...tally);
+  if (!n) return null;
   return (
-    <div className="panel atk">
-      <div className="ph">
-        <span className="pt">Ataques parados</span>
-        <span className="tag">
-          <i></i>
-          simulação
-        </span>
-      </div>
-      <div className="atk-tally">
-        {LAY_NAMES.map((n, i) => (
-          <div key={n} className="atk-tl" style={{ '--w': tally[i] / max } as CSSProperties}>
-            <span>
-              {n} <b>{tally[i]}</b>
-            </span>
-            <i></i>
-          </div>
-        ))}
-      </div>
-      {live ? (
-        <ol className="atk-ev">
-          {ev.map((e) => (
-            <li key={e.id}>
-              <span className="atk-depth" data-l={e.layer} aria-hidden="true">
-                <i></i>
-                <i></i>
-                <i></i>
-              </span>
-              <span className="atk-et">
-                <b>{e.type}</b> parado na {LAY_NAMES[e.layer]}
-                {e.user && <em>seu</em>}
-              </span>
-              <span className="atk-ew">{ago(now, e.t)}</span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="atk-empty">Nenhum ataque ainda. Toque ou clique no céu para simular um.</p>
-      )}
-    </div>
+    <span className="lc" aria-live="off">
+      <b>{n}</b> {n === 1 ? 'parado' : 'parados'}
+    </span>
   );
 }
 
 // ---------------------------------------------------------------- depoimentos
 
-// Conteúdo provisório, marcado como "a preencher": a frase e o cliente reais vêm do time comercial.
-const PROOF: Record<Kind | 'end', { what: string[]; line: (w: string) => string; proj: string; names: string[] }> = {
+// Conteúdo de EXEMPLO, fictício: pessoas, empresas, frases e retratos (ilustrados, em /journey/clientes) foram inventados
+// para mostrar o layout. Os depoimentos reais vêm do time comercial; ao trocar, basta substituir q, name, role e img.
+type Quote = { q: string; name: string; role: string; img: string };
+
+const av = (slug: string) => '/journey/clientes/' + slug + '.svg';
+
+const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[] }> = {
   ty: {
-    what: ['o novo site', 'a loja virtual', 'a plataforma', 'a landing page'],
-    line: (w) => 'Aqui entra, nas palavras do cliente, o que ' + w + ' mudou no dia a dia da empresa.',
     proj: 'Site',
     names: TY_NAMES,
+    items: [
+      {
+        q: 'Em três meses o site virou nosso melhor vendedor: metade dos orçamentos agora chega pelo botão do WhatsApp.',
+        name: 'Camila Duarte',
+        role: 'Sócia, Duarte & Lins Arquitetura',
+        img: av('camila-duarte'),
+      },
+      {
+        q: 'Saímos do marketplace e passamos a vender direto. O carrinho é simples e o pagamento não travou nem na Black Friday.',
+        name: 'Rafael Moreira',
+        role: 'Fundador, Casa Brava Cafés',
+        img: av('rafael-moreira'),
+      },
+      {
+        q: 'Os pedidos dos revendedores saíram da planilha. Cada um entra, faz o seu pedido, e eu acompanho tudo num painel só.',
+        name: 'Juliana Castro',
+        role: 'Diretora de operações, Nortex Distribuidora',
+        img: av('juliana-castro'),
+      },
+      {
+        q: 'Uma página, uma mensagem. A campanha de matrículas fechou com o dobro de inscritos do ano anterior.',
+        name: 'Marcos Tavares',
+        role: 'Coordenador de marketing, Colégio Horizonte',
+        img: av('marcos-tavares'),
+      },
+    ],
   },
   lay: {
-    what: ['a prevenção', 'a detecção', 'a resposta'],
-    line: (w) => 'Aqui entra, nas palavras do cliente, um problema real que ' + w + ' evitou ou resolveu.',
     proj: 'Cibersegurança',
     names: LAY_NAMES,
+    items: [
+      {
+        q: 'Fecharam portas que nem sabíamos que estavam abertas. Na auditoria seguinte do nosso maior cliente, nenhum apontamento.',
+        name: 'Patrícia Nunes',
+        role: 'Gerente de TI, Valora Contabilidade',
+        img: av('patricia-nunes'),
+      },
+      {
+        q: 'Um acesso estranho às duas da manhã virou alerta em minutos, não em semanas. Ninguém chegou aos dados dos pacientes.',
+        name: 'Eduardo Ramos',
+        role: 'Diretor clínico, Clínica Vitalle',
+        img: av('eduardo-ramos'),
+      },
+      {
+        q: 'Quando o ransomware bateu, o time isolou a máquina, restaurou o backup e voltamos a faturar no mesmo dia.',
+        name: 'Fernando Albuquerque',
+        role: 'CEO, Transportes Rota Sul',
+        img: av('fernando-albuquerque'),
+      },
+    ],
   },
   tk: {
-    what: ['o agente que atende 24 horas', 'o agente que qualifica contatos', 'o agente que executa tarefas', 'o agente que se antecipa'],
-    line: (w) => 'Aqui entra, nas palavras do cliente, o que ' + w + ' tirou da rotina da equipe.',
     proj: 'Agente de IA',
     names: TK_NAMES,
+    items: [
+      {
+        q: 'Quase metade das conversas chega depois das 18h. Agora todas têm resposta na hora, e as reservas entram sozinhas na agenda.',
+        name: 'Beatriz Oliveira',
+        role: 'Gerente, Pousada Maré Alta',
+        img: av('beatriz-oliveira'),
+      },
+      {
+        q: 'O agente faz as perguntas certas antes de passar o contato. Meus corretores só falam com quem já quer visitar.',
+        name: 'Lucas Ferreira',
+        role: 'Diretor comercial, Alto Padrão Imóveis',
+        img: av('lucas-ferreira'),
+      },
+      {
+        q: 'Segunda via de boleto, status do pedido, troca de endereço: tudo isso saiu da fila da equipe.',
+        name: 'Aline Prado',
+        role: 'Supervisora de atendimento, Fibra Mais Internet',
+        img: av('aline-prado'),
+      },
+      {
+        q: 'Ele avisa do atraso antes de o cliente perguntar. As reclamações no atendimento caíram pela metade.',
+        name: 'Gustavo Lima',
+        role: 'Gerente de logística, Entrega Já Express',
+        img: av('gustavo-lima'),
+      },
+    ],
   },
   // fechamento: o cliente que contratou mais de uma frente
   end: {
-    what: [''],
-    line: () => 'Aqui entra, nas palavras do cliente, como é ter site, segurança e IA com a mesma equipe.',
     proj: 'Site, segurança e IA',
     names: [],
+    items: [
+      {
+        q: 'Uma equipe só cuida do site, da segurança e do atendimento com IA. Quando algo muda, ninguém empurra o problema para outro fornecedor.',
+        name: 'Renata Vieira',
+        role: 'Diretora executiva, Grupo Solaris Saúde',
+        img: av('renata-vieira'),
+      },
+    ],
   },
 };
 
@@ -210,26 +229,44 @@ export function ProofBlock({ kind }: { kind: Kind | 'end' }) {
   useJourney<Sel>('jr:sel', (d) => {
     if (d.kind === kind) setI(d.i);
   });
+  // Site e Agente: o depoimento vem no fluxo da coluna de texto, logo abaixo da lista. Se não couber antes da faixa
+  // "também…" no rodapé, some (visibility, para a medida não oscilar) em vez de cobrir o que está embaixo.
+  const ref = useRef<HTMLElement>(null);
+  const [fit, setFit] = useState(true);
+  const inCol = kind === 'ty' || kind === 'tk';
+  useEffect(() => {
+    const el = ref.current;
+    const tb = el && (el.offsetParent as HTMLElement | null);
+    const sec = el && (el.closest('.sec') as HTMLElement | null);
+    if (!inCol || !el || !tb || !sec) return;
+    const also = sec.querySelector<HTMLElement>('.also');
+    const check = () => {
+      const bottom = tb.offsetTop + el.offsetTop + el.offsetHeight;
+      const limit = also && also.offsetParent ? also.offsetTop - 24 : sec.clientHeight - 24;
+      setFit(bottom <= limit);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(tb);
+    ro.observe(sec);
+    return () => ro.disconnect();
+  }, [inCol, i]);
   const P = PROOF[kind];
+  const Q = P.items[i] ?? P.items[0];
   return (
-    <figure className={'proof proof-' + kind}>
-      <blockquote key={i}>“{P.line(P.what[i])}”</blockquote>
-      <figcaption>
-        <span className="proof-av" aria-hidden="true">
-          <Ico size={16}>
-            <circle cx="12" cy="8" r="4"></circle>
-            <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path>
-          </Ico>
-        </span>
+    <figure ref={ref} className={'proof proof-' + kind} data-fit={fit ? undefined : '0'}>
+      <blockquote key={i}>“{Q.q}”</blockquote>
+      <figcaption key={'c' + i}>
+        <img className="proof-av" src={Q.img} alt="" width={40} height={40} />
         <span className="proof-who">
           <span>
-            Nome do cliente <em>· Cargo, Empresa</em>
+            {Q.name} <em>· {Q.role}</em>
           </span>
           <small>
             {P.proj}
             {P.names[i] ? ', ' + P.names[i].toLowerCase() : ''}
             <span className="tag">
-              <i></i>a preencher
+              <i></i>exemplo
             </span>
           </small>
         </span>

@@ -1,7 +1,7 @@
 // Marcação da jornada "Camadas", gerada a partir do protótipo (board Main v2, versão 43).
 // Os textos ficam aqui; o motor (engine.js) troca conteúdo, classes e posições em tempo real.
 import type { CSSProperties } from 'react';
-import { AttackLog, ProofBlock, SiteTypeList } from './JourneyExtras';
+import { LayCount, ProofBlock, SiteTypeList } from './JourneyExtras';
 
 export type JourneyVals = {
   trackH: string;
@@ -120,7 +120,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <a className="btn-s" href="#">Conhecer a ARCSEC</a>
               </div>
             </div>
-            <p className="credit">Foto: 4300streetcar / Wikimedia Commons, CC BY 4.0 (editada e animada)</p>
           </section>
           <section ref={r("s1Ref")} className="sec s1" data-sec="1" aria-labelledby="t1">
             <div className="tb">
@@ -135,6 +134,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <h2 id="t1" className="h2">Seu site, sob medida e no ar.</h2>
               <p className="pp">Rápido em qualquer tela, fácil de achar no Google e pronto para virar contato. Escolha um tipo e veja o seu tomar forma.</p>
               <SiteTypeList />
+              <ProofBlock kind="ty" />
             </div>
             <div ref={r("p1Ref")} className="panel p1 brw">
               <div className="seg" role="tablist" aria-label="Tipos de site">
@@ -254,7 +254,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </li>
               </ul>
             </div>
-            <ProofBlock kind="ty" />
             <div className="also">
               <span className="al">Também na nuvem</span>
               <span className="c">Sistemas sob medida</span>
@@ -290,16 +289,19 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <button type="button" role="tab" className="lay on" data-lay="0" aria-selected="true">
                   <b>01</b>
                   <span className="ln">Prevenção</span>
+                  <LayCount i={0} />
                   <span className="ld">Diagnóstico de riscos, ajustes de configuração, filtros e treinamento da equipe.</span>
                 </button>
                 <button type="button" role="tab" className="lay" data-lay="1" aria-selected="false">
                   <b>02</b>
                   <span className="ln">Detecção</span>
+                  <LayCount i={1} />
                   <span className="ld">Monitoramento contínuo e alertas de comportamento suspeito.</span>
                 </button>
                 <button type="button" role="tab" className="lay" data-lay="2" aria-selected="false">
                   <b>03</b>
                   <span className="ln">Resposta</span>
+                  <LayCount i={2} />
                   <span className="ld">Contenção rápida, recuperação por backup e relatório do incidente.</span>
                 </button>
               </div>
@@ -308,7 +310,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <span data-k="last">As ameaças desta cena são uma simulação.</span>
               </p>
             </div>
-            <AttackLog />
             <ProofBlock kind="lay" />
             <div className="also">
               <span className="al">Também nesta camada</span>
@@ -352,6 +353,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   <span className="cd">avisa antes do problema e chama a sua equipe</span>
                 </button>
               </div>
+              <ProofBlock kind="tk" />
             </div>
             <div ref={r("satRef")} className="satw a" aria-hidden="true">
               <div className="sc">
@@ -461,7 +463,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </div>
               </div>
             </div>
-            <ProofBlock kind="tk" />
             <div className="also">
               <span className="al">Também em órbita</span>
               <span className="c">Automação de processos</span>
