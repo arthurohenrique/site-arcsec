@@ -36,7 +36,7 @@ Todos os textos abaixo são provisórios e precisam passar pelo time comercial e
 ### A2. Revisar Site e Cibersegurança no novo padrão
 Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega, um exemplo concreto e um único elemento animado.
 - **Site:** avaliar se a prévia do navegador mais o nó na nuvem já cumprem esse papel, ou se a lista de tipos deve ir para a esquerda como nas estações 3 e 4.
-- **Cibersegurança:** avaliar se o volume de meteoros, faíscas e etiquetas não é excessivo. Talvez manter só a camada em foco e um ataque por vez. Avaliar também se o "clique no céu" fica ou sai, por coerência com o Agente, onde o clique foi removido.
+- **Cibersegurança:** decidido em 30/11/2026, entre dois protótipos (bólido e tempestade com raios): um ataque por vez, como um bólido real em câmera lenta, parado na altitude da camada em foco (Prevenção: explode no alto e ilumina o mar de nuvens; Detecção: fragmenta e cada pedaço é seguido; Resposta: explode logo acima das nuvens). Sem linhas desenhadas para as camadas. Falta decidir se o "clique no céu" fica, por coerência com o Agente, onde o clique foi removido.
 
 ### A3. Entrada
 - **Atalhos do hero:** os 3 atalhos ainda dizem "na nuvem · 11 km" etc. Confirmar se continuam assim ou se passam a usar os verbos das frentes.
@@ -74,6 +74,10 @@ Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega,
 4. **Agente de verdade?** A demonstração segue um roteiro. Decidir se em produção o botão leva a um agente real (WhatsApp ou chat) ou continua só demonstração.
 5. **Prova social.** O roadmap (`ARCSEC-evolucao-site.md`) aponta essa falta. Decidir onde entram clientes ou depoimentos sem poluir as estações; talvez entre o Agente e o Começar, ou no rodapé.
 6. **Foto do hero.** É CC BY 4.0 (4300streetcar) e exige crédito visível. Manter o crédito ou trocar por foto licenciada antes de publicar.
+   As fotos da NASA usadas nas estações entram na mesma linha de créditos (a NASA pede o crédito e proíbe sugerir endosso):
+   - **Satélite** (`public/journey/orfeus-spas.webp`): ORFEUS-SPAS à deriva diante do Columbia na STS-80, NASA/JSC, imagem STS080-719-005. Os logotipos do painel da frente (DARA, NASA, Daimler-Benz) ficam cobertos pelo monitor; o logotipo da Kayser-Threde no cilindro de cima foi retocado (coberto com o tecido ao lado).
+   - **Rastro dos ataques** (`public/journey/perseid.webp`): Perseida de 11/08/2021 em Spruce Knob, NASA/Bill Ingalls, imagem NHQ202108110001.
+   - **Monitor CRT do satélite** (`public/journey/vt100.webp`): terminal DEC VT100, foto de Jason Scott, licença CC BY 2.0 (Wikimedia Commons, "DEC VT100 terminal.jpg"). **Crédito obrigatório**, por exemplo "Foto do terminal: Jason Scott, CC BY 2.0"; o recorte (sem teclado, com a tela substituída) é uma adaptação e deve ser indicado como tal.
 7. **Telefone divergente.** O README diz (62) 99540-9803 e o rodapé diz (62) 99126-3197. Definir o correto.
 
 ## 4. Fase C: levar para produção (Next 16 + React 19)

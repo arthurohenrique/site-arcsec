@@ -25,6 +25,7 @@ uniform vec4 uAsc;
 uniform vec4 uLook;
 uniform vec4 uNight;
 uniform vec4 uMoon;
+uniform float uAtm;
 //@U
 const vec2 TEX = vec2(2400.0, 896.0);
 const vec2 ATL = vec2(2048.0, 1024.0);
@@ -142,6 +143,23 @@ vec3 heroAt(vec2 hp) {
   float f = y < 746.0 ? 0.55 * clamp((y - 620.0) / 126.0, 0.0, 1.0) : min(1.0, 0.55 + 0.45 * (y - 746.0) / 154.0);
   return pre1 + (1.0 - A1) * mix(c0, NAVY, f);
 }
+// The atmosphere is computed, not painted: single scattering of sunlight in a real Earth atmosphere (Rayleigh for the
+// air, Mie for the haze), in km and optical depths so it holds in mediump. Above the limb each pixel is a tangent
+// ray at height h: its optical depth is the Chapman path, density times sqrt(2 pi R H) (565 km of air at the
+// surface, 219 km of haze). Below the limb the ray reaches the planet through more air the closer it is to the
+// horizon (air mass). Thick paths scatter out the blue and turn white, thin ones are blue, and the starlight and
+// the planet behind are dimmed by the same transmittance: the limb gets its volume from that, not from a texture.
+const vec3 TR0 = vec3(3.28, 7.63, 18.7);
+const float TM0 = 4.6;
+const vec3 TRV = vec3(0.046, 0.108, 0.265);
+const float TMV = 0.06;
+const vec3 SUNC = vec3(1.0, 0.97, 0.92);
+vec3 scatter(vec3 tr, float tm, out vec3 T) {
+  vec3 t = tr + vec3(tm);
+  T = exp(-t);
+  vec3 s = tr + vec3(tm * 0.8);
+  return SUNC * s / max(t, vec3(1e-4)) * (1.0 - T);
+}
 vec3 starsAt(vec2 q, float k) {
   vec3 acc = vec3(0.0);
   for (int L = 0; L < 2; L++) {
@@ -174,11 +192,21 @@ void main() {
   float dusk = (1.0 - abs(2.0 * day - 1.0)) * step(0.001, uNight.z);
   vec3 col;
   vec3 starC = vec3(0.0);
+  // the atmosphere fades in as the camera climbs (none in the hero); the sun is to the upper left, so the air is a
+  // little brighter on that side, and orange where the terminator crosses it
+  float wa = smoothstep(0.0, 0.5, a);
+  vec3 sun = (0.85 + 0.3 * (1.0 - smoothstep(0.0, uLay.x, q.x))) * mix(vec3(1.0), vec3(1.25, 0.7, 0.45), dusk);
+  vec3 T;
   if (dist >= 0.0) {
     float hy = apex0 + dist * uAsc.z;
     float dep = clamp((96.0 + (hy - 575.0) / uLay.z - YH) / 806.0, 0.0, 1.0);
     col = heroAt(vec2(q.x + uLook.y * (0.3 + 0.7 * dep), hy));
-    col = mix(col, vec3(0.62, 0.75, 0.97), a * 0.42 * exp(-dist / 6.0));
+    // aerial perspective: the planet is seen through air mass m (38 at the limb, ~2 a few hundred px in)
+    float m = min(38.0, 1.0 / (sqrt(dist / uAtm * 0.000717) + 0.026));
+    vec3 L = scatter(TRV * m, TMV * m, T) * sun;
+    // multiple scattering whitens what reaches us through thick air: the planet is dimmed, not reddened
+    vec3 Tw = mix(vec3((T.r + T.g + T.b) / 3.0), T, 0.4);
+    col = mix(col, col * Tw + L * 0.8, wa);
     col *= mix(vec3(1.0), vec3(1.15, 0.72, 0.5), dusk * 0.9);
   } else {
     float up = -dist;
@@ -186,9 +214,11 @@ void main() {
     vec3 space = mix(vec3(0.03, 0.07, 0.17), vec3(0.006, 0.01, 0.028), smoothstep(0.0, 0.6 * uLay.y, up));
     float keep = mix(1.0, exp(-up / 24.0), smoothstep(0.0, 0.7, a));
     col = mix(space, photo, keep);
-    vec3 glowC = mix(vec3(0.38, 0.62, 1.0), vec3(1.0, 0.48, 0.18), dusk);
-    col += glowC * a * (0.55 * exp(-up / 2.2) + 0.2 * exp(-up / 26.0));
-    starC = starsAt(q, k) * uLook.w * smoothstep(12.0, 140.0, up);
+    // tangent ray at height hk (km): 80 px over the limb is the mesopause, ~85 km
+    float hk = up / uAtm * 1.06;
+    vec3 L = scatter(TR0 * exp(-hk / 8.0), TM0 * exp(-hk / 1.2), T) * sun;
+    col = mix(col, col * T + L * 1.1, wa);
+    starC = starsAt(q, k) * uLook.w * smoothstep(12.0, 140.0, up) * mix(vec3(1.0), T, wa);
     starC += vec3(0.22, 0.5, 1.0) * a * (0.5 * exp(-up / 1.8) + 0.08 * exp(-up / 14.0)) * (1.0 - day) * uNight.x;
   }
   vec3 dark = col * mix(0.28, 1.0, day) * uNight.x;

@@ -1,7 +1,7 @@
 // Marcação da jornada "Camadas", gerada a partir do protótipo (board Main v2, versão 43).
 // Os textos ficam aqui; o motor (engine.js) troca conteúdo, classes e posições em tempo real.
 import type { CSSProperties } from 'react';
-import { LayCount, ProofBlock, SiteTypeList } from './JourneyExtras';
+import { ProofBlock, SiteTypeList } from './JourneyExtras';
 
 export type JourneyVals = {
   trackH: string;
@@ -54,6 +54,22 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <circle data-p="end" r="3" fill="#ffffff"></circle>
             </g>
           </svg>
+        </div>
+        {/* o satélite da estação Agente de IA fica fora das seções: ele não some no fade entre elas, a câmera chega até
+            ele vindo da Segurança e passa por ele a caminho do Começar (engine: satFrame) */}
+        <div ref={r("satRef")} className="satw a" aria-hidden="true">
+          <div className="sc">
+            <div className="sat3d">
+              {/* foto real (NASA STS080-719-005, ORFEUS-SPAS) com um monitor CRT de verdade no painel da frente */}
+              <div className="rig" style={{ animationDelay: "-2.1s" }}>
+                <div className="sbd"></div>
+                {/* o terminal do satélite: a saída do agente, digitada ao vivo (crt.js) */}
+                <div className="crt">
+                  <canvas ref={r("crtRef")} className="crt-cv"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <header className="hdr">
           <a className="brand" href="#" data-go="0" aria-label="ARCSEC Tecnologia, início">
@@ -273,42 +289,27 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <p className="pp">Prevenção, detecção e resposta trabalhando juntas, 24 horas por dia. Toque ou clique no céu para simular um ataque.</p>
             </div>
             <div ref={r("p2Ref")} className="panel p2 dfn">
-              <div className="ph">
-                <span className="pt">
-                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                  Defesa em camadas
-                </span>
-                <span className="tag">
-                  <i></i>
-                  simulação
-                </span>
+              {/* enxuto: uma linha discreta, a ameaça da vez como título (escrita pelo motor, bolide.js; as linhas de
+                  rastreio saem daqui) e as três camadas, só a do foco acesa e com a sua frase */}
+              <span className="dk">Defesa em camadas · simulação</span>
+              <div className="trk" data-st="idle" aria-hidden="true">
+                <b className="trk-t" data-k="tt">Céu limpo</b>
+                <span className="trk-d" data-k="td">Clique no céu para simular um ataque.</span>
               </div>
               <div className="lays" role="tablist" aria-label="Camadas de defesa">
                 <button type="button" role="tab" className="lay on" data-lay="0" aria-selected="true">
-                  <b>01</b>
                   <span className="ln">Prevenção</span>
-                  <LayCount i={0} />
-                  <span className="ld">Diagnóstico de riscos, ajustes de configuração, filtros e treinamento da equipe.</span>
+                  <span className="ld">Fecha as portas antes do ataque.</span>
                 </button>
                 <button type="button" role="tab" className="lay" data-lay="1" aria-selected="false">
-                  <b>02</b>
                   <span className="ln">Detecção</span>
-                  <LayCount i={1} />
-                  <span className="ld">Monitoramento contínuo e alertas de comportamento suspeito.</span>
+                  <span className="ld">Vigia 24 horas e acha o que passou.</span>
                 </button>
                 <button type="button" role="tab" className="lay" data-lay="2" aria-selected="false">
-                  <b>03</b>
                   <span className="ln">Resposta</span>
-                  <LayCount i={2} />
-                  <span className="ld">Contenção rápida, recuperação por backup e relatório do incidente.</span>
+                  <span className="ld">Contém, recupera e documenta.</span>
                 </button>
               </div>
-              <p className="last">
-                <i></i>
-                <span data-k="last">As ameaças desta cena são uma simulação.</span>
-              </p>
             </div>
             <ProofBlock kind="lay" />
             <div className="also">
@@ -354,30 +355,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </button>
               </div>
               <ProofBlock kind="tk" />
-            </div>
-            <div ref={r("satRef")} className="satw a" aria-hidden="true">
-              <div className="sc">
-                <div className="sat3d">
-                  <div className="rig" style={{ animationDelay: "-2.1s" }}>
-                    <div className="dish"></div>
-                    <div className="mast"></div>
-                    <div className="f bk"></div>
-                    <div className="f lf"></div>
-                    <div className="f rt"></div>
-                    <div className="f bt"></div>
-                    <div className="f tp"></div>
-                    <div className="f fr"></div>
-                    <div className="arm al"></div>
-                    <div className="arm ar"></div>
-                    <div className="pn pl" style={{ animationDelay: "-1.3s" }}></div>
-                    <div className="pn pr" style={{ animationDelay: "-1.3s" }}></div>
-                    <div className="rod"></div>
-                    <i className="led ls" style={{ animationDelay: "-0.4s" }}></i>
-                    <i className="led lb" style={{ animationDelay: "-0.9s" }}></i>
-                  </div>
-                  <div className="sig" style={{ animationDelay: "-0.5s" }}></div>
-                </div>
-              </div>
             </div>
             <div ref={r("p3Ref")} className="panel p3 agt">
               <div className="ph">

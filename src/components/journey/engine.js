@@ -5,6 +5,8 @@
 // Portado do protótipo do canvas (board Main v2, versão 43).
 import { STAGE_FS } from './shader';
 import { STAGE_SPR, STAGE_INST } from './tables';
+import { drawBolide } from './bolide';
+import { crtLine, drawCRT } from './crt';
 
 export class JourneyEngine {
   constructor(onRender) {
@@ -92,12 +94,7 @@ export class JourneyEngine {
   layPicked = -1;
   layT = 0;
   attacks = 0;
-  fxT = 0.4;
   fxClock = 0;
-  thr = [];
-  fla = [];
-  spk = [];
-  tags = [];
   px = null;
   py = null;
   tk = 0;
@@ -260,6 +257,7 @@ export class JourneyEngine {
   p3Ref = (el) => { this.p3 = el; };
   p4Ref = (el) => { this.p4 = el; };
   satRef = (el) => { this.sat1 = el; };
+  crtRef = (el) => { this.crtCv = el; };
   sat2Ref = (el) => { this.sat2 = el; };
   sat3Ref = (el) => { this.sat3 = el; };
   railRef = (el) => { this.railEl = el; };
@@ -430,11 +428,6 @@ export class JourneyEngine {
     el.style.top = '';
     el.style.bottom = '';
   }
-  moveSat(el, x, y) {
-    if (!el) return;
-    const tr = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
-    if (el.style.transform !== tr) el.style.transform = tr;
-  }
   leader(o, x0, y0, x1, y1) {
     if (!o) return;
     const f = (v) => v.toFixed(1), d = 'M' + f(x0) + ' ' + f(y0) + ' L' + f(x1) + ' ' + f(y1);
@@ -546,7 +539,9 @@ export class JourneyEngine {
       this.unplace(this.p4);
       this.ag = null;
     }
-    for (let i = 1; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide ? vis[i] : 0);
+    // the Segurança leader gives way to the card's tracking lines while a threat is followed (bolide.js)
+    // (the agent's screen sits on the satellite itself, so station 3 has no leader)
+    for (let i = 1; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
     // HUD
     const k = S.hold ? S.i : S.t < 0.5 ? S.i : S.j;
     if (k !== this.k) {
@@ -598,61 +593,26 @@ export class JourneyEngine {
       el.setAttribute('aria-selected', on ? 'true' : 'false');
     });
   }
+  // a click in the open sky sends the visitor's own threat: the next fireball comes in over that point
   spawn(G, L, at) {
-    if (!G || !L || this.thr.length > 8) return;
-    const W = G.vw;
-    let x0, y0, tx;
-    if (at && at.y < this.arcY(L, 0, at.x) - 24) {
-      x0 = at.x;
-      y0 = at.y;
-      tx = at.x - 40 - Math.random() * 60;
-    } else if (at) {
-      x0 = at.x + 160;
-      y0 = (this.hdrH || 64) + 10;
-      tx = at.x;
-    } else {
-      // threats appear in the open sky to the right of the text and come down at a slant
-      const lo = Math.max(W * 0.5, ((this.tbR && this.tbR[2]) || 0) + 40);
-      tx = lo + Math.random() * Math.max(40, W * 0.97 - lo);
-      x0 = tx + W * (0.1 + Math.random() * 0.2);
-      y0 = (this.hdrH || 64) + 16 + Math.random() * 90;
-    }
-    const ty = this.arcY(L, 2, tx) + 40;
-    const dx = tx - x0, dy = ty - y0, len = Math.max(1, Math.hypot(dx, dy)), sp = at ? 720 : 380 + Math.random() * 260;
-    const r = Math.random();
-    const stop = at ? (r < 0.5 ? 0 : r < 0.85 ? 1 : 2) : (r < 0.62 ? 0 : r < 0.89 ? 1 : 2);
-    this.thr.push({ x: x0, y: y0, age: 0, vx: dx / len * sp, vy: dy / len * sp, stop: stop, len: 0.3 + Math.random() * 0.14, user: !!at, type: this.THR[Math.floor(Math.random() * this.THR.length)] });
+    if (at) this.protoAt = at;
   }
-  impact(m, layer, L) {
-    const phi = Math.asin(Math.max(-1, Math.min(1, (m.x - L.cx) / L.r[layer])));
-    const x = L.cx + L.r[layer] * Math.sin(phi), y = L.cy - L.r[layer] * Math.cos(phi);
-    this.fla.push({ x: x, y: y, phi: phi, layer: layer, t: 0 });
-    if (this.fla.length > 8) this.fla.shift();
-    for (let i = 0; i < 7; i++) {
-      const a = -Math.PI / 2 + phi + (Math.random() - 0.5) * 2.4, v = 40 + Math.random() * 100;
-      this.spk.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0 });
-    }
-    if (this.spk.length > 70) this.spk.splice(0, this.spk.length - 70);
-    if (m.user || Math.random() < 0.55) {
-      this.tags.push({ x: x, y: y, t: 0, txt: m.type });
-      if (this.tags.length > 4) this.tags.shift();
-    }
-    if (m.user) this.attacks += 1;
-    this.emit('jr:stop', { type: m.type, layer: layer, user: !!m.user });
+  // the panel side of a stopped threat
+  reportStop(type, layer, user) {
+    if (user) this.attacks += 1;
+    this.emit('jr:stop', { type: type, layer: layer, user: !!user });
     const name = this.LAY[layer][0];
-    this.setText(this.p2, 'last', m.user ? 'Seu ataque de ' + m.type + ' parou na ' + name + '.' : 'Ataque de ' + m.type + ' parado na ' + name + '.');
+    this.setText(this.p2, 'last', user ? 'Seu ataque de ' + type + ' parou na ' + name + '.' : 'Ataque de ' + type + ' parado na ' + name + '.');
   }
   drawFx(G, dt) {
     const cv = this.fxEl, ctx = this.fxCtx;
     if (!cv || !ctx || !G) return;
+    this.satFrame(G, dt);
     const vis = this.vis || [0, 0, 0, 0, 0];
     const v2 = G.Rc > 0 ? vis[2] : 0, v3 = G.Rc > 0 && this.ag ? vis[3] : 0, v4 = G.Rc > 0 && this.isWide(G.vw, G.vh) ? vis[4] : 0;
     if (v2 < 0.01 && this.secOn) {
       this.secOn = false;
-      this.thr = [];
-      this.fla = [];
-      this.spk = [];
-      this.tags = [];
+      this.bo = null;
     }
     if (v3 < 0.01 && this.agOn) {
       this.agOn = false;
@@ -682,201 +642,89 @@ export class JourneyEngine {
     }
     if (v3 >= 0.01) {
       this.agOn = true;
-      this.drawAgent(ctx, G, v3, dt);
+      // (the satellite and its CRT are drawn by satFrame, also while the camera arrives at it and passes it)
     }
     if (v4 >= 0.01) this.drawEnd(ctx, G, v4, dt);
     ctx.globalAlpha = 1;
   }
+  // Segurança: one threat at a time as a real fireball, stopped at the altitude of the layer in focus (bolide.js).
+  // With reduced motion the station is the atmosphere alone.
   drawSec(ctx, G, v, dt) {
-    const W = G.vw, H = G.vh;
     ctx.globalAlpha = v;
-    const L = this.layGeo(G);
-    const half = Math.asin(Math.min(1, (W / 2 + 40) / L.r[0]));
-    const A0 = -Math.PI / 2 - half, A1 = -Math.PI / 2 + half;
-    // the three layers: a soft band and a thin edge each; the one in focus is brighter and a light runs along it
-    for (let i = 0; i < 3; i++) {
-      const sel = i === this.lay, base = [0.22, 0.3, 0.4][i] * (sel ? 1.9 : 1);
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.arc(L.cx, L.cy, L.r[i], A0, A1);
-      ctx.lineWidth = [18, 12, 8][i];
-      ctx.strokeStyle = 'rgba(150,195,255,' + (base * 0.17).toFixed(3) + ')';
-      ctx.stroke();
-      ctx.setLineDash(i === 0 ? [3, 9] : i === 1 ? [16, 6] : []);
-      ctx.lineWidth = sel ? 1.5 : 1;
-      ctx.strokeStyle = 'rgba(222,235,255,' + Math.min(0.92, base).toFixed(3) + ')';
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    const sel = this.lay, rs = L.r[sel];
-    const sx = ((this.fxClock * 220) % (W + 400)) - 200, sphi = Math.asin(Math.max(-1, Math.min(1, (sx - L.cx) / rs)));
-    ctx.save();
-    ctx.shadowColor = 'rgba(190,215,255,0.95)';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.arc(L.cx, L.cy, rs, -Math.PI / 2 + sphi - 70 / rs, -Math.PI / 2 + sphi + 70 / rs);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(240,246,255,0.75)';
-    ctx.stroke();
-    ctx.restore();
-    // (no layer names on the canvas: the panel names them, and the scene is left to the threats)
-    if (this.reduce) {
-      ctx.globalAlpha = 1;
-      return;
-    }
-    // new threats keep coming while the station is on screen
-    this.fxT -= dt;
-    if (this.fxT <= 0) {
-      this.spawn(G, L, null);
-      this.fxT = 0.45 + Math.random() * 0.9;
-    }
-    // the visitor's pointer reinforces the outer layer right under it
-    let near = null;
-    if (this.px != null && this.py != null) {
-      const oy = this.arcY(L, 0, this.px);
-      if (this.py < oy + 30 && oy - this.py < 240) near = { x: this.px, y: oy };
-    }
-    if (near) {
-      const g = ctx.createRadialGradient(near.x, near.y, 0, near.x, near.y, 150);
-      g.addColorStop(0, 'rgba(210,230,255,0.32)');
-      g.addColorStop(1, 'rgba(210,230,255,0)');
-      ctx.save();
-      ctx.translate(near.x, near.y);
-      ctx.scale(1, 0.2);
-      ctx.translate(-near.x, -near.y);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(near.x, near.y, 150, 0, 6.283);
-      ctx.fill();
-      ctx.restore();
-    }
-    for (let k = this.thr.length - 1; k >= 0; k--) {
-      const m = this.thr[k];
-      m.x += m.vx * dt;
-      m.y += m.vy * dt;
-      const stop = near && Math.hypot(m.x - near.x, m.y - near.y) < 170 ? 0 : m.stop;
-      if (Math.hypot(m.x - L.cx, m.y - L.cy) <= L.r[stop]) {
-        this.impact(m, stop, L);
-        this.thr.splice(k, 1);
-        continue;
-      }
-      if (m.y > H + 80 || m.x < -200) {
-        this.thr.splice(k, 1);
-        continue;
-      }
-      // the threat is the star of this station: a long warm trail (a wide faint glow under a bright core),
-      // a halo around the head and a white-hot point
-      m.age += dt;
-      const fa = Math.min(1, m.age / 0.25);
-      const tl = m.len * fa, tx = m.x - m.vx * tl, ty = m.y - m.vy * tl;
-      const w = m.user ? 1.35 : 1;
-      ctx.lineCap = 'round';
-      const gw = ctx.createLinearGradient(tx, ty, m.x, m.y);
-      gw.addColorStop(0, 'rgba(255,120,60,0)');
-      gw.addColorStop(1, 'rgba(255,150,90,' + (0.28 * fa).toFixed(3) + ')');
-      ctx.strokeStyle = gw;
-      ctx.lineWidth = 7 * w;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(m.x, m.y);
-      ctx.stroke();
-      const g = ctx.createLinearGradient(tx, ty, m.x, m.y);
-      g.addColorStop(0, 'rgba(255,170,110,0)');
-      g.addColorStop(0.65, 'rgba(255,196,150,' + (0.6 * fa).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,255,255,' + fa.toFixed(3) + ')');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 2.4 * w;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(m.x, m.y);
-      ctx.stroke();
-      const hr = 13 * w, hg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, hr);
-      hg.addColorStop(0, 'rgba(255,214,170,' + (0.75 * fa).toFixed(3) + ')');
-      hg.addColorStop(1, 'rgba(255,150,90,0)');
-      ctx.fillStyle = hg;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, hr, 0, 6.283);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, 2.6 * w, 0, 6.283);
-      ctx.fill();
-    }
-    // impacts: a flash on the layer, a short glow along it, sparks
-    for (let k = this.fla.length - 1; k >= 0; k--) {
-      const f = this.fla[k];
-      f.t += dt;
-      const e = f.t / 0.9;
-      if (e >= 1) {
-        this.fla.splice(k, 1);
-        continue;
-      }
-      const r = L.r[f.layer];
-      ctx.beginPath();
-      ctx.arc(L.cx, L.cy, r, -Math.PI / 2 + f.phi - (30 + 90 * e) / r, -Math.PI / 2 + f.phi + (30 + 90 * e) / r);
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = 'rgba(235,244,255,' + (0.85 * (1 - e)).toFixed(3) + ')';
-      ctx.stroke();
-      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 26 + 30 * e);
-      g.addColorStop(0, 'rgba(255,250,240,' + (0.9 * (1 - e)).toFixed(3) + ')');
-      g.addColorStop(0.4, 'rgba(255,226,190,' + (0.35 * (1 - e)).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,226,190,0)');
-      ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(f.phi);
-      ctx.scale(1, 0.32);
-      ctx.translate(-f.x, -f.y);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, 26 + 30 * e, 0, 6.283);
-      ctx.fill();
-      ctx.restore();
-    }
-    for (let k = this.spk.length - 1; k >= 0; k--) {
-      const p = this.spk[k];
-      p.t += dt;
-      if (p.t > 0.6) {
-        this.spk.splice(k, 1);
-        continue;
-      }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 60 * dt;
-      ctx.fillStyle = 'rgba(255,240,220,' + (1 - p.t / 0.6).toFixed(3) + ')';
-      ctx.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
-    }
-    // the name of what was stopped, for a moment
-    ctx.font = '600 10px ' + this.font;
-    ctx.textAlign = 'center';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.4px';
-    for (let k = this.tags.length - 1; k >= 0; k--) {
-      const tg = this.tags[k];
-      tg.t += dt;
-      if (tg.t > 1.9) {
-        this.tags.splice(k, 1);
-        continue;
-      }
-      const a = tg.t < 0.2 ? tg.t / 0.2 : tg.t > 1.4 ? Math.max(0, 1 - (tg.t - 1.4) / 0.5) : 1;
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.88 * a).toFixed(3) + ')';
-      ctx.fillText(tg.txt.toUpperCase(), tg.x, tg.y - 16 - tg.t * 10);
-    }
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    if (!this.reduce) drawBolide(this, ctx, G, v, dt, this.layGeo(G));
     ctx.globalAlpha = 1;
   }
   // ---------------------------------------------------------------- agent station: one agent, one beam to the operation, one conversation at a time
+  // Agent station on wide screens: no panel; the satellite (satFrame) carries the agent's output on its CRT.
   placeAgent(G, W, H, short, tbR, ov) {
-    const p = this.p3, pw = (p && p.offsetWidth) || 384, ph = (p && p.offsetHeight) || 380;
-    const sc = short ? 1.2 : 1.5, hdr = this.hdrH || 64;
-    const lr = this.capR || tbR[3] || 0, hb = this.h2B || 0;
-    const pl = Math.max(lr + 140, W - pw - this.gutR(W));
-    // the agent sits between the list and the panel, below the heading, high enough for its beam to read
-    const ax = (lr + pl) / 2, ly = this.limbY(G, ax);
-    const ay = Math.min(ly - (short ? 96 : 120), Math.max(hb + 40 * sc, ly - H * (short ? 0.27 : 0.3)));
-    this.moveSat(this.sat1, ax, ay);
-    const top = Math.max(hdr + 10, Math.min(ay - ph * 0.35, this.limbY(G, pl) - 24 - ph));
-    this.place(p, pl, top, null);
-    this.leader(ov['3'], ax + 46 * sc, ay, pl, Math.max(top + 28, Math.min(top + ph - 28, ay)));
-    this.ag = { a: { x: ax, y: ay }, d: { x: ax, y: ay + 24 * sc }, sc: sc, fd: short ? 24 : 46, ld: short ? 19 : 23 };
+    const satW = Math.min(W * 0.9, (H * 1.2) / 0.896), satH = satW * 0.896;
+    const ax = W * 0.67, ay = Math.max(H * 0.64, (this.h2B || 0) + satH * 0.14);
+    this.ag = { a: { x: ax, y: ay }, d: { x: ax, y: ay + satH * 0.45 }, sc: 1.5, fd: short ? 24 : 46, ld: short ? 19 : 23 };
+  }
+  // The satellite (ORFEUS-SPAS, a photo; see .sat3d) is not part of a section, so it does not fade with them: it is
+  // always at its final size and place, and the scroll brings it into view like page content. Scroll position s:
+  // -1 at the end of the Segurança hold, 0 through the whole IA hold, +1 at the start of the Começar hold. Coming
+  // down from Segurança it rises in from below the frame the moment the page starts moving; going on to Começar it
+  // carries on upward and leaves through the top (and the reverse when scrolling up). Inside the hold it floats in
+  // orbit (floatSat) and its CRT types the agent's results (crt.js).
+  satFrame(G, dt) {
+    const el = this.sat1;
+    if (!el) return;
+    const W = G.vw, H = G.vh, T = this.T;
+    let on = this.isWide(W, H) && G.Rc > 0 && T.hs.length > 4;
+    let s = 0;
+    if (on) {
+      const ys = this.ys, a0 = T.he[2], a1 = T.hs[3], b0 = T.he[3], b1 = T.hs[4];
+      if (ys < a1) s = -Math.min(1, (a1 - ys) / Math.max(1, a1 - a0));
+      else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
+      if (s <= -1 || s >= 1) on = false;
+    }
+    if (on && this.reduce) on = s === 0;
+    if (!on) {
+      if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
+      this.satOn = false;
+      return;
+    }
+    if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
+    this.satOn = true;
+    const satW = Math.min(W * 0.9, (H * 1.2) / 0.896), satH = satW * 0.896;
+    const ax = W * 0.67, ay = Math.max(H * 0.64, (this.h2B || 0) + satH * 0.14);
+    // how far it travels: from just below the frame (s = -1) to just above it (s = +1), straight with the scroll,
+    // so it shows up as soon as the page starts moving
+    const e = s;
+    const below = H - (ay - satH * 0.5) + 12, above = ay + satH * 0.5 + 12;
+    const y = ay - e * (s < 0 ? below : above);
+    const sv = Math.round(satW) + 'px';
+    if (el._sw !== sv) {
+      el._sw = sv;
+      el.style.setProperty('--sw', sv);
+    }
+    const tr = 'translate(' + ax.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    if (el.style.transform !== tr) el.style.transform = tr;
+    this.setO(el, 1);
+    this.satTurn = { rz: s * 2, ry: 0 };
+    this.floatSat(G, dt);
+    drawCRT(this, dt, 1);
+  }
+  // The satellite floats in orbit, the way things do up there: a very slow, steady drift and tumble (long, gentle
+  // sines that never visibly loop) and a light lean toward the pointer that eases in with a lag of 1.4 s, like
+  // something with mass; satFrame adds the turn of arriving at it and passing it. One transform on the rig per
+  // frame, written only when it changed.
+  floatSat(G, dt) {
+    const el = this.sat1 && (this.satRig || (this.satRig = this.sat1.querySelector('.rig')));
+    if (!el || this.reduce) return;
+    const t = (this.satT = (this.satT || 0) + dt);
+    const ease = (cur, target, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
+    this.smx = ease(this.smx || 0, this.mx || 0, 1.4);
+    this.smy = ease(this.smy || 0, this.my || 0, 1.4);
+    const u = Math.min(G.vw * 0.9, (G.vh * 1.2) / 0.896) / 1000, tn = this.satTurn || { rz: 0, ry: 0 };
+    const bx = (Math.sin(t * 0.12) * 10 + Math.sin(t * 0.047 + 1.3) * 6) * u - this.smx * 10 * u;
+    const by = (Math.sin(t * 0.1 + 0.6) * 8 + Math.sin(t * 0.038 + 2.1) * 5) * u - this.smy * 6 * u;
+    const rz = Math.sin(t * 0.08) * 1.6 + Math.sin(t * 0.031 + 0.8) * 0.8 + tn.rz;
+    const ry = Math.sin(t * 0.06 + 2) * 3 + this.smx * 4 + tn.ry;
+    const rx = Math.sin(t * 0.1 + 1.1) * 1.5 - this.smy * 3;
+    const tr = 'translate3d(' + bx.toFixed(1) + 'px,' + by.toFixed(1) + 'px,0) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
+    if (el.style.transform !== tr) el.style.transform = tr;
   }
   qEl(i) {
     return this.p3 ? this.p3.querySelector('[data-q="' + i + '"]') : null;
@@ -897,6 +745,7 @@ export class JourneyEngine {
     }
     const T = this.TK[i], K = { in: 'u', out: 'a', act: 't', next: 'n' };
     this.tkEv = this.buildEv(T);
+    crtLine(this, 'hdr', T.chn);
     if (this.p3) {
       this.setText(this.p3, 'chn', T.chn);
       T.b.forEach((b, n) => {
@@ -921,11 +770,15 @@ export class JourneyEngine {
     T.b.forEach((b, n) => {
       if (b[0] === 'in') {
         ev.push([t, () => this.beam('up', 0.8, b[2], false)]);
-        ev.push([t + 0.8, () => show(n)]);
+        ev.push([t + 0.8, () => {
+          show(n);
+          crtLine(this, 'in', b[1]);
+        }]);
         t += 1.6;
       } else if (b[0] === 'act') {
         ev.push([t, () => {
           show(n);
+          crtLine(this, 'act', b[3]);
           this.beam('down', 0.6, b[2], false);
         }]);
         ev.push([t + 0.6, () => this.beam('up', 0.6, b[2], false)]);
@@ -933,6 +786,7 @@ export class JourneyEngine {
           const el = this.qEl(n);
           if (el) el.classList.add('ok');
           this.setText(this.p3, 'm' + n, b[1]);
+          crtLine(this, 'ok', b[1]);
         }]);
         t += 1.8;
       } else if (b[0] === 'out') {
@@ -940,12 +794,14 @@ export class JourneyEngine {
         ev.push([t + 0.7, () => {
           const el = this.qEl(n);
           if (el) el.classList.remove('typ');
+          crtLine(this, 'out', b[1]);
           this.beam('down', 0.8, b[2], false);
         }]);
         t += 1.9;
       } else {
         ev.push([t, () => {
           show(n);
+          crtLine(this, 'next', b[1]);
           this.beam('down', 0.9, b[2], true);
         }]);
         t += 1.8;
@@ -970,128 +826,6 @@ export class JourneyEngine {
       this.tkE += 1;
       f();
     }
-  }
-  drawAgent(ctx, G, v, dt) {
-    const A = this.ag, still = !!this.reduce, B = A.a, T0 = A.d;
-    const F = { x: B.x, y: this.limbY(G, B.x) + A.fd };
-    ctx.globalAlpha = v;
-    const k = A.sc / 1.5, gg = ctx.createRadialGradient(B.x, B.y, 0, B.x, B.y, 86 * k);
-    gg.addColorStop(0, 'rgba(200,222,255,0.12)');
-    gg.addColorStop(1, 'rgba(200,222,255,0)');
-    ctx.fillStyle = gg;
-    ctx.beginPath();
-    ctx.arc(B.x, B.y, 86 * k, 0, 6.283);
-    ctx.fill();
-    // the pulse on the beam; an answer that lands leaves a ripple on the ground
-    if (!still && this.bm) {
-      this.bm.t += dt;
-      if (this.bm.t >= this.bm.d) {
-        if (this.bm.dir === 'down') this.rp.push({ t: 0, lit: this.bm.lit });
-        this.bm = null;
-      }
-    }
-    this.bmHold = Math.max(0, this.bmHold - dt);
-    const on = !still && (!!this.bm || this.bmHold > 0);
-    this.bmA += ((on ? 1 : 0) - this.bmA) * Math.min(1, dt * (on ? 8 : 2.5));
-    const a = still ? 0 : this.bmA;
-    // the thread between the agent and the operation: dotted at rest, a cone of light while it works
-    ctx.setLineDash([2, 5]);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(225,236,255,' + (0.3 + 0.35 * a).toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.moveTo(T0.x, T0.y);
-    ctx.lineTo(F.x, F.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    if (a > 0.01) {
-      const g = ctx.createLinearGradient(0, T0.y, 0, F.y);
-      g.addColorStop(0, 'rgba(210,228,255,0)');
-      g.addColorStop(1, 'rgba(210,228,255,' + (0.2 * a).toFixed(3) + ')');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(T0.x - 2, T0.y);
-      ctx.lineTo(F.x - 26, F.y);
-      ctx.ellipse(F.x, F.y, 26, 7.5, 0, Math.PI, 0, true);
-      ctx.lineTo(T0.x + 2, T0.y);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(245,249,255,' + (0.5 + 0.4 * a).toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.ellipse(F.x, F.y, 12, 3.8, 0, 0, 6.283);
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(F.x, F.y, 2.3, 0, 6.283);
-    ctx.fill();
-    for (let n = this.rp.length - 1; n >= 0; n--) {
-      const r = this.rp[n];
-      r.t += dt;
-      const e = r.t / 1.1;
-      if (e >= 1 || still) {
-        this.rp.splice(n, 1);
-        continue;
-      }
-      const R = 10 + 46 * e;
-      ctx.strokeStyle = 'rgba(240,246,255,' + (0.85 * (1 - e)).toFixed(3) + ')';
-      ctx.lineWidth = r.lit ? 1.6 : 1.2;
-      ctx.beginPath();
-      ctx.ellipse(F.x, F.y, R, R * 0.3, 0, 0, 6.283);
-      ctx.stroke();
-    }
-    if (!still && this.bm) {
-      const m = this.bm, u = Math.min(1, m.t / m.d), e = u * u * (3 - 2 * u), eb = Math.max(0, e - 0.22);
-      const p0 = m.dir === 'down' ? T0 : F, p1 = m.dir === 'down' ? F : T0;
-      const x = p0.x, y = p0.y + (p1.y - p0.y) * e, ty = p0.y + (p1.y - p0.y) * eb;
-      const g = ctx.createLinearGradient(x, ty, x, y + 0.01);
-      g.addColorStop(0, 'rgba(225,236,255,0)');
-      g.addColorStop(1, 'rgba(245,249,255,0.9)');
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x, ty);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-      ctx.save();
-      ctx.shadowColor = 'rgba(220,234,255,0.95)';
-      ctx.shadowBlur = 9;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(x, y, 2.8, 0, 6.283);
-      ctx.fill();
-      ctx.restore();
-      if (m.lit) {
-        // the next step, which nobody asked for yet: a ring around the pulse
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, 6.283);
-        ctx.stroke();
-      }
-    }
-    // one label at the foot of the beam: what the agent is touching now, or the operation itself at rest
-    ctx.font = '600 10px ' + this.font;
-    ctx.textAlign = 'center';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.4px';
-    const pill = (txt, al, lit) => {
-      const w = ctx.measureText(txt).width + 16, y = F.y + A.ld;
-      ctx.globalAlpha = v * al;
-      ctx.fillStyle = lit ? 'rgba(240,245,255,0.95)' : 'rgba(5,8,20,0.8)';
-      ctx.strokeStyle = lit ? '#ffffff' : 'rgba(255,255,255,0.3)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(F.x - w / 2, y - 10, w, 20, 10);
-      else ctx.rect(F.x - w / 2, y - 10, w, 20);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = lit ? '#0b0f21' : '#ffffff';
-      ctx.fillText(txt, F.x + 0.7, y + 3.5);
-    };
-    if (a < 0.99) pill('SUA OPERAÇÃO', 1 - a, false);
-    if (a > 0.01 && this.bmL) pill(this.bmL, a, this.bmLit);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.globalAlpha = 1;
   }
   // ---------------------------------------------------------------- closing station: the visitor's project, step by step
   // the visitor's project, from what they picked along the way (or one item from each front)
@@ -1587,6 +1321,7 @@ export class JourneyEngine {
     const w = window.innerWidth || 1440;
     this.inT = performance.now();
     this.mx =Math.max(-1, Math.min(1, (e.clientX / w) * 2 - 1));
+    this.my = Math.max(-1, Math.min(1, (e.clientY / (window.innerHeight || 900)) * 2 - 1));
     if (e.pointerType !== 'touch') {
       this.px = e.clientX;
       this.py = e.clientY;
@@ -1890,7 +1625,7 @@ export class JourneyEngine {
     [['uDeck', 0], ['uPuff', 1], ['uM1', 2], ['uM2', 3], ['uNoise', 4], ['uAtl', 5], ['uSky', 6]].forEach(([n, u]) => gl.uniform1i(gl.getUniformLocation(pr, n), u));
     if (loop) this.tuftUniforms(gl, pr);
     const U = {};
-    ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon', 'uAtm'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     gl.uniform1f(U.uFx, 1);
     // GPU timer (Chromium): measures what the stage really costs, so the budget sees a GPU at its limit even at 60 fps
     let tq = null;
@@ -1916,6 +1651,8 @@ export class JourneyEngine {
     gl.uniform4f(L.U.uLook, G.a, G.drift, G.tilt, G.stars);
     gl.uniform4f(L.U.uNight, G.E, G.T, G.w, this.cam);
     gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, 0);
+    // same scale as layGeo, so the painted atmosphere bands meet the defense layers
+    gl.uniform1f(L.U.uAtm, G.vh < 700 ? 0.5 : 1);
     const X = L.tq;
     let qo = null;
     if (X && L.qs.length < 6) {

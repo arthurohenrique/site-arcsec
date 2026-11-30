@@ -200,14 +200,32 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .lay.on .ld{display:block}
 .last{margin:0;display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:rgba(255,255,255,0.72)}
 .last i{flex:none;display:block;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(225,236,255,0.95)}
+/* Defesa em camadas, enxuto: uma linha discreta, a ameaça da vez como título forte com uma linha sutil embaixo, e
+   as três camadas como títulos; só a do foco fica acesa, com um fio à esquerda e a sua frase. */
+.dk{display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,0.42)}
+.trk{margin:10px 0 12px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08)}
+.trk-t{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:700;letter-spacing:-0.015em;line-height:1.25;color:#fff}
+.trk-t::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.3)}
+.trk[data-st="on"] .trk-t::before{background:#fff;box-shadow:0 0 10px rgba(255,226,190,0.95);animation:trkP 1.2s ease-in-out infinite}
+.trk[data-st="hit"] .trk-t::before{background:#fff;box-shadow:0 0 8px rgba(225,236,255,0.9)}
+@keyframes trkP{50%{opacity:.3}}
+.trk-d{display:block;margin:5px 0 0 16px;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,0.5)}
+.dfn .lays{gap:2px;margin:0}
+.dfn .lay{display:block;padding:6px 0 6px 14px;background:none;border:0;border-left:2px solid transparent;border-radius:0;color:rgba(255,255,255,0.42)}
+.dfn .lay:hover{color:rgba(255,255,255,0.75)}
+.dfn .lay.on{background:none;border-left-color:#fff;color:#fff}
+.dfn .lay .ln{display:block;font-size:15px;font-weight:700;letter-spacing:-0.01em}
+.dfn .lay .ld{display:none;margin-top:2px;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,0.55)}
+.dfn .lay.on .ld{display:block}
+@media (max-height: 700px){.trk{margin:6px 0 8px;padding-bottom:8px}.trk-t{font-size:15px}.trk-d{font-size:11.5px}.dfn .lay{padding:3px 0 3px 12px}.dfn .lay .ln{font-size:13px}.dfn .lay .ld{font-size:11.5px}}
+@media (max-width: 899px){.trk{margin:6px 0 8px;padding-bottom:8px}.trk-t{font-size:15px}.dfn .lay .ld,.dfn .lay.on .ld{display:none}.dfn .lays{flex-direction:row;gap:14px}.dfn .lay{padding:4px 0 4px 10px}}
+@media (prefers-reduced-motion: reduce){.trk[data-st="on"] .trk-t::before{animation:none}}
 .also{position:absolute;left:var(--mx);bottom:48px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;z-index:2;max-width:calc(100% - 2 * var(--mx))}
 .also .al{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,0.6);margin-right:4px;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
 .also .c{padding:5px 12px;border-radius:9999px;background:rgba(11,15,33,0.55);border:1px solid rgba(255,255,255,0.16);color:rgba(255,255,255,0.86);font-size:12.5px;backdrop-filter:blur(6px);white-space:nowrap}
 
 .satw{position:absolute;left:0;top:0;z-index:2;will-change:transform}
-.satw .sc{transform:scale(1.5)}
-.satw.b .sc{transform:scale(0.9)}
-.satw.c .sc{transform:scale(0.8)}
+.satw .sc{transform:none}
 
 .cta{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:min(820px,calc(100% - 48px));display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;z-index:2}
 .cta .h2{font-size:40px}
@@ -279,9 +297,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .in{padding:7px 12px}
 .also{bottom:62px}
 .also .c{font-size:12px}
-.satw .sc{transform:scale(1.2)}
-.satw.b .sc{transform:scale(0.75)}
-.satw.c .sc{transform:scale(0.7)}
 .caps{margin-top:4px}
 .tk{padding:7px 10px 7px 12px;column-gap:10px}
 .tk b{font-size:10px}
@@ -422,37 +437,27 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .mk.on .b{animation:none}
 }
 .v2 [hidden]{display:none!important}
-.sat3d{position:absolute;left:50%;width:0;height:0;perspective:380px;z-index:2}
-.sat3d .rig{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;animation:satYaw 11s ease-in-out infinite alternate}
-@keyframes satYaw{from{transform:rotateX(-16deg) rotateY(-38deg) rotateZ(-4deg)}to{transform:rotateX(-16deg) rotateY(38deg) rotateZ(3deg)}}
-.sat3d .f{position:absolute;left:-7px;top:-7px;width:14px;height:14px;box-sizing:border-box;border:1px solid rgba(20,28,48,0.55);backface-visibility:visible}
-.sat3d .fr{transform:translateZ(7px);background:linear-gradient(135deg,#f2f5fa 0%,#b7c1d1 55%,#8a95a8 100%)}
-.sat3d .bk{transform:rotateY(180deg) translateZ(7px);background:#7f8a9d}
-.sat3d .rt{transform:rotateY(90deg) translateZ(7px);background:linear-gradient(135deg,#d9dfe9,#8d98ab)}
-.sat3d .lf{transform:rotateY(-90deg) translateZ(7px);background:linear-gradient(135deg,#c9d0dc,#7c879a)}
-.sat3d .tp{transform:rotateX(90deg) translateZ(7px);background:#eef2f8}
-.sat3d .bt{transform:rotateX(-90deg) translateZ(7px);background:#6f7a8e}
-.sat3d .fr::after{content:'';position:absolute;left:3px;top:3px;width:6px;height:6px;border-radius:1px;background:rgba(20,28,48,0.45)}
-.sat3d .arm{position:absolute;top:-1px;width:9px;height:2px;background:#aeb8c8}
-.sat3d .al{left:-16px}.sat3d .ar{left:7px}
-.sat3d .pn{position:absolute;top:-7px;width:28px;height:14px;box-sizing:border-box;border:1px solid rgba(205,218,240,0.7);backface-visibility:visible;
-background:repeating-linear-gradient(90deg,rgba(220,232,255,0.22) 0 1px,transparent 1px 7px),repeating-linear-gradient(0deg,rgba(220,232,255,0.18) 0 1px,transparent 1px 6.5px),linear-gradient(135deg,#34497a 0%,#16244a 60%,#22356a 100%);
-animation:satTrack 7s ease-in-out infinite alternate}
-.sat3d .pl{left:-44px}.sat3d .pr{left:16px}
-@keyframes satTrack{from{transform:rotateX(-42deg)}to{transform:rotateX(42deg)}}
-.sat3d .rod{position:absolute;left:-.5px;top:-20px;width:1px;height:13px;background:#dfe6f2}
-.sat3d .mast{position:absolute;left:-.5px;top:7px;width:1px;height:6px;background:#c7d0de}
-.sat3d .dish{position:absolute;left:-8px;top:5px;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(255,255,255,0.45);
-background:radial-gradient(circle at 50% 45%,#ffffff 0,#cdd5e2 40%,#7d899e 100%);transform:translateY(6px) rotateX(72deg)}
-.sat3d .led{position:absolute;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;border-radius:50%}
-.sat3d .ls{left:-44px;top:0;background:#ffffff;box-shadow:0 0 6px 1px rgba(235,242,255,0.95);animation:satStrobe 2.6s linear infinite}
-.sat3d .lb{left:0;top:-21px;background:#ff6b6b;box-shadow:0 0 5px 1px rgba(255,107,107,0.7);animation:satBeacon 1.8s ease-in-out infinite}
-@keyframes satStrobe{0%,7%,15%,100%{opacity:.08}3%,11%{opacity:1}}
-@keyframes satBeacon{0%,100%{opacity:.2}50%{opacity:1}}
-.sat3d .sig{position:absolute;left:-10px;top:20px;width:20px;height:7px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(228,238,255,0.75);opacity:0}
-.sat3d .sig{animation:satPing 3.2s ease-out infinite}
-@keyframes satPing{0%{transform:translateY(0) scale(.4);opacity:.85}100%{transform:translateY(16px) scale(2.4);opacity:0}}
-@media (prefers-reduced-motion: reduce){.sat3d .rig,.sat3d .pn,.sat3d .led,.sat3d .sig{animation:none!important}.sat3d .led{opacity:.8}}
+/* O satélite da estação Agente de IA: uma foto real (NASA STS080-719-005, ORFEUS-SPAS à deriva diante do Columbia),
+   recortada do céu negro, com um monitor CRT de verdade (terminal DEC VT100, foto de Jason Scott, CC BY 2.0) montado
+   no painel da frente. O motor escolhe a largura (--sw, ocupando a seção; placeAgent) e o conjunto flutua em órbita:
+   desliza e gira devagar, se inclina para o ponteiro e a rolagem o traz e o leva (floatSat, no motor); o monitor
+   fica um pouco à frente do corpo, então os giros mostram a profundidade. */
+.sat3d{position:absolute;left:50%;width:0;height:0;perspective:calc(var(--sw, 600px) * 3);z-index:2}
+.sat3d .rig{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;will-change:transform}
+.sat3d .sbd{position:absolute;left:calc(var(--sw, 600px) * -0.5);top:calc(var(--sw, 600px) * -0.448);width:var(--sw, 600px);height:calc(var(--sw, 600px) * 0.896);
+  background:url(/journey/orfeus-spas.webp) 0 0/100% 100% no-repeat}
+/* o monitor cobre o painel da frente (onde ficam os logotipos da foto); o fósforo verde (crt.js) fica no vidro do tubo */
+.sat3d .crt{position:absolute;left:calc(var(--sw, 600px) * -0.1375);top:calc(var(--sw, 600px) * -0.0547);width:calc(var(--sw, 600px) * 0.3375);height:calc(var(--sw, 600px) * 0.2123);transform:translateZ(calc(var(--sw, 600px) * 0.035));
+  background:url(/journey/vt100.webp) 0 0/100% 100% no-repeat;filter:drop-shadow(0 calc(var(--sw, 600px) * 0.006) calc(var(--sw, 600px) * 0.014) rgba(0,0,0,0.6))}
+.sat3d .crt-cv,.sat3d .crt::after{position:absolute;left:17.9%;top:23.6%;width:53.9%;height:59.3%;border-radius:6% / 9%}
+.sat3d .crt-cv{display:block;background:#031006;box-shadow:inset 0 0 calc(var(--sw, 600px) * 0.004) rgba(0,0,0,0.9),0 0 calc(var(--sw, 600px) * 0.007) rgba(80,255,130,0.2)}
+.sat3d .crt::after{content:'';pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,0.26) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 28% 18%,rgba(255,255,255,0.12),rgba(255,255,255,0) 42%),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,0.6) 100%)}
+@media (prefers-reduced-motion: reduce){.sat3d .rig{animation:none!important}}
+/* Agente de IA em tela larga: só o selo e o título; o satélite ocupa a seção (o card da conversa fica no celular). */
+@media (min-width: 900px) and (min-height: 501px){
+  .s3 .caps,.s3 .proof,.s3 .also,.agt.p3{display:none}
+}
 
 /* ---------------------------------------------------------------- peças das estações (JourneyExtras.tsx) */
 @keyframes xIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
