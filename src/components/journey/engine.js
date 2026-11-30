@@ -198,12 +198,12 @@ export class JourneyEngine {
   //    renders within 6/255 of the unrolled form on <0.01% of the pixels.
   //  - unrolled: one call per instance with the values written in. Fallback for GPUs without enough fragment
   //    uniforms or without EXT_shader_texture_lod / OES_standard_derivatives.
-  fsFull(loop, defs) {
+  fsFull(loop) {
     const f = (v) => v.toFixed(3), NL = String.fromCharCode(10);
     const G = this.tufts();
     const n = G.reduce((s, l) => s + l.length, 0);
     let src = this.FS
-      .replace('//@X', (loop ? '#extension GL_EXT_shader_texture_lod : enable' + NL + '#extension GL_OES_standard_derivatives : enable' + NL + '#define TUFT_GRAD' : '') + (defs || []).map((d) => NL + '#define ' + d).join(''))
+      .replace('//@X', loop ? '#extension GL_EXT_shader_texture_lod : enable' + NL + '#extension GL_OES_standard_derivatives : enable' + NL + '#define TUFT_GRAD' : '')
       .replace('//@U', loop ? 'uniform vec4 uTI[' + n + '];' + NL + 'uniform vec4 uTR[' + n + '];' + NL + 'uniform vec4 uTS[' + n + '];' : '');
     let k = 0;
     G.forEach((list, g) => {
@@ -357,9 +357,6 @@ export class JourneyEngine {
       vw: vw, vh: vh, s: s, p: p, a: a, n: n, L: P.L, apex0: apex0,
       apex: apexL + (apexE - apexL) * a,
       Rc: a > 0.001 ? 2.2 * vw / a : 0,
-      // px per km of altitude at the limb (the planet's curve is the Earth's 6371 km radius); short screens get half,
-      // so the atmosphere and the defence layers drawn on it stay clear of the panels
-      km: a > 0.001 ? (2.2 * vw / a / 6371) * (vh < 700 ? 0.5 : 1) : 0,
       c: 1 + 1.6 * a,
       cs: 1 + 4 * a,
       drift: this.layers ? 240 * p : 0,
@@ -581,10 +578,9 @@ export class JourneyEngine {
     // where the visitor lingers is remembered, silently: it only picks the topic of the agent and of the closing invitation
     if (S.hold && !this.state.intro && S.i >= 1 && S.i <= 3) this.dwell[S.i] += dt;
   }
-  // The three layers sit on the real boundaries of the atmosphere the stage paints (limbAt in shader.js):
-  // Prevenção at the mesopause (85 km), Detecção at the stratopause (50 km), Resposta at the tropopause (15 km).
   layGeo(G) {
-    return { cx: G.vw / 2, cy: G.apex + G.Rc, r: [85, 50, 15].map((h) => G.Rc + h * G.km) };
+    const d = G.vh < 700 ? [40, 24, 11] : [80, 48, 22];
+    return { cx: G.vw / 2, cy: G.apex + G.Rc, r: d.map((v) => G.Rc + v) };
   }
   arcY(L, i, x) {
     const r = L.r[i], dx = x - L.cx;
@@ -1795,7 +1791,6 @@ export class JourneyEngine {
       this.pickTier(L.gl);
       this.layers = [L];
       this.cvEl.addEventListener('webglcontextlost', this.onLost);
-      this.lateTex(L);
     } catch (err) {
       this.layers = null;
     }
@@ -1835,7 +1830,7 @@ export class JourneyEngine {
     if (!gl) return null;
     const t0 = performance.now();
     // loop form: 3 vec4 per tuft in fragment uniforms on top of the stage's own, plus two extensions (see fsFull)
-    const loop = this.shaderForm === 'loop' && gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= this.INST.length * 3 + 25 &&
+    const loop = this.shaderForm === 'loop' && gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= this.INST.length * 3 + 24 &&
       !!gl.getExtension('EXT_shader_texture_lod') && !!gl.getExtension('OES_standard_derivatives');
     // with KHR_parallel_shader_compile the driver compiles off the main thread; nothing below may ask for a compile
     // or link status before it reports completion, or the page blocks until the compile ends
@@ -1846,11 +1841,7 @@ export class JourneyEngine {
       gl.compileShader(s);
       return s;
     };
-    // plates past the 8th texture unit (WebGL 1 promises only 8; almost every GPU has 16) only exist where they fit
-    const units = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
-    const has = this.LATE.map((P) => P.unit < units);
-    const defs = this.LATE.filter((P, i) => P.def && has[i]).map((P) => P.def);
-    const vs = sh(gl.VERTEX_SHADER, this.VS), fs = sh(gl.FRAGMENT_SHADER, this.fsFull(loop, defs));
+    const vs = sh(gl.VERTEX_SHADER, this.VS), fs = sh(gl.FRAGMENT_SHADER, this.fsFull(loop));
     const pr = gl.createProgram();
     gl.attachShader(pr, vs);
     gl.attachShader(pr, fs);
@@ -1873,14 +1864,6 @@ export class JourneyEngine {
     tex(3, imgs[3], false);
     tex(5, imgs[4], true);
     tex(6, imgs[5], false);
-    // late plates (photos of the later stations) start as a 1x1 pixel; lateTex() swaps the photo in
-    this.LATE.forEach((P, i) => {
-      if (!has[i]) return;
-      gl.activeTexture(gl.TEXTURE0 + P.unit);
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(P.fill));
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    });
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
@@ -1904,12 +1887,11 @@ export class JourneyEngine {
     const loc = gl.getAttribLocation(pr, 'a');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    [['uDeck', 0], ['uPuff', 1], ['uM1', 2], ['uM2', 3], ['uNoise', 4], ['uAtl', 5], ['uSky', 6], ['uGround', 7], ['uMW', 8], ['uNL', 9]].forEach(([n, u]) => gl.uniform1i(gl.getUniformLocation(pr, n), u));
+    [['uDeck', 0], ['uPuff', 1], ['uM1', 2], ['uM2', 3], ['uNoise', 4], ['uAtl', 5], ['uSky', 6]].forEach(([n, u]) => gl.uniform1i(gl.getUniformLocation(pr, n), u));
     if (loop) this.tuftUniforms(gl, pr);
     const U = {};
-    ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon', 'uLate'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     gl.uniform1f(U.uFx, 1);
-    gl.uniform3f(U.uLate, 0, 0, 0);
     // GPU timer (Chromium): measures what the stage really costs, so the budget sees a GPU at its limit even at 60 fps
     let tq = null;
     try {
@@ -1917,40 +1899,7 @@ export class JourneyEngine {
     } catch (e) {
       tq = null;
     }
-    return { gl: gl, cv: cv, U: U, tq: tq, qs: [], has: has, late: [0, 0, 0], lateOn: [false, false, false] };
-  }
-  // Photos of the later stations. They load after the stage is up, so they never delay the opening, and each fades
-  // in over ~1.2 s (uLate.x/y/z). WebGL 1 only promises 8 texture units: the ground takes the 8th; the Milky Way and
-  // the city lights use a 9th and 10th only where the GPU has them (#define MW / NL), and are simply left out
-  // elsewhere (the sky keeps the drawn stars, the night side stays dark).
-  LATE = [
-    { url: '/journey/ground.jpg', unit: 7, fill: [15, 20, 41], wrapS: 'MIRRORED_REPEAT', wrapT: 'MIRRORED_REPEAT' },
-    // NASA/Goddard SVS Deep Star Maps 2020 (Gaia DR2: ESA/Gaia/DPAC), the galactic band, 360 degrees wide
-    { url: '/journey/milkyway.jpg', unit: 8, def: 'MW', fill: [0, 0, 0], wrapS: 'REPEAT', wrapT: 'CLAMP_TO_EDGE' },
-    // NASA VIIRS Black Marble 2016 (public domain): the same crop as the ground, so the cities sit on it
-    { url: '/journey/lights.jpg', unit: 9, def: 'NL', fill: [0, 0, 0], wrapS: 'MIRRORED_REPEAT', wrapT: 'MIRRORED_REPEAT' }
-  ];
-  lateTex(L) {
-    this.LATE.forEach(async (P, i) => {
-      if (!L.has[i]) return;
-      try {
-        const im = new Image();
-        im.src = P.url;
-        await im.decode();
-        if (this.dead || !this.layers || this.layers[0] !== L || L.gl.isContextLost()) return;
-        const gl = L.gl;
-        gl.activeTexture(gl.TEXTURE0 + P.unit);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl[P.wrapS]);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl[P.wrapT]);
-        L.lateOn[i] = true;
-      } catch (err) {
-        // no photo: the stage keeps the 1x1 fill (navy gaps, or just the drawn stars)
-      }
-    });
+    return { gl: gl, cv: cv, U: U, tq: tq, qs: [] };
   }
   drawStage(L, q, G) {
     const gl = L.gl, cv = L.cv;
@@ -1966,8 +1915,7 @@ export class JourneyEngine {
     gl.uniform4f(L.U.uAsc, G.apex, G.Rc, G.c, G.cs);
     gl.uniform4f(L.U.uLook, G.a, G.drift, G.tilt, G.stars);
     gl.uniform4f(L.U.uNight, G.E, G.T, G.w, this.cam);
-    gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, G.km);
-    gl.uniform3f(L.U.uLate, L.late[0], L.late[1], L.late[2]);
+    gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, 0);
     const X = L.tq;
     let qo = null;
     if (X && L.qs.length < 6) {
@@ -2038,16 +1986,7 @@ export class JourneyEngine {
     if (live) {
       // Full rate while something on screen moves (scroll, pointer, opening, fade-in); the clouds alone drift
       // a few px per second, so 30 fps is enough for them and halves the GPU work while the visitor reads.
-      const L0 = this.layers[0];
-      // late photos fade in over ~1.2 s once uploaded
-      let fading = false;
-      for (let i = 0; i < L0.late.length; i++) {
-        if (L0.lateOn[i] && L0.late[i] < 1) {
-          L0.late[i] = Math.min(1, L0.late[i] + dt / 1.2);
-          fading = true;
-        }
-      }
-      const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled || fading;
+      const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled;
       if (busy || now - this.drawT >= 29) {
         this.drawStage(this.layers[0], this.legacy ? Math.min(window.devicePixelRatio || 1, 1.25) : this.RS[this.rsI], G);
         this.drawT = now;
