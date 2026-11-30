@@ -357,6 +357,9 @@ export class JourneyEngine {
       vw: vw, vh: vh, s: s, p: p, a: a, n: n, L: P.L, apex0: apex0,
       apex: apexL + (apexE - apexL) * a,
       Rc: a > 0.001 ? 2.2 * vw / a : 0,
+      // px per km of altitude at the limb (the planet's curve is the Earth's 6371 km radius); short screens get half,
+      // so the atmosphere and the defence layers drawn on it stay clear of the panels
+      km: a > 0.001 ? (2.2 * vw / a / 6371) * (vh < 700 ? 0.5 : 1) : 0,
       c: 1 + 1.6 * a,
       cs: 1 + 4 * a,
       drift: this.layers ? 240 * p : 0,
@@ -578,9 +581,10 @@ export class JourneyEngine {
     // where the visitor lingers is remembered, silently: it only picks the topic of the agent and of the closing invitation
     if (S.hold && !this.state.intro && S.i >= 1 && S.i <= 3) this.dwell[S.i] += dt;
   }
+  // The three layers sit on the real boundaries of the atmosphere the stage paints (limbAt in shader.js):
+  // Prevenção at the mesopause (85 km), Detecção at the stratopause (50 km), Resposta at the tropopause (15 km).
   layGeo(G) {
-    const d = G.vh < 700 ? [40, 24, 11] : [80, 48, 22];
-    return { cx: G.vw / 2, cy: G.apex + G.Rc, r: d.map((v) => G.Rc + v) };
+    return { cx: G.vw / 2, cy: G.apex + G.Rc, r: [85, 50, 15].map((h) => G.Rc + h * G.km) };
   }
   arcY(L, i, x) {
     const r = L.r[i], dx = x - L.cx;
@@ -1944,7 +1948,7 @@ export class JourneyEngine {
     gl.uniform4f(L.U.uAsc, G.apex, G.Rc, G.c, G.cs);
     gl.uniform4f(L.U.uLook, G.a, G.drift, G.tilt, G.stars);
     gl.uniform4f(L.U.uNight, G.E, G.T, G.w, this.cam);
-    gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, 0);
+    gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, G.km);
     gl.uniform1f(L.U.uGnd, L.gnd);
     const X = L.tq;
     let qo = null;
