@@ -15,6 +15,8 @@ uniform sampler2D uM2;
 uniform sampler2D uNoise;
 uniform sampler2D uAtl;
 uniform sampler2D uSky;
+uniform sampler2D uGround;
+uniform float uGnd;
 uniform vec2 uRes;
 uniform vec4 uLay;
 uniform float uTime;
@@ -32,6 +34,14 @@ const float YH = 90.0;
 const float PIV = 0.84;
 const vec4 HUB = vec4(1700.0, 700.0, 1925.0, 990.0);
 const vec3 NAVY = vec3(0.0588, 0.0784, 0.1608);
+// Ground plate (satellite photo, loaded after the stage starts): a plane GK times deeper than the cloud sea, so the
+// same screen row meets it GK times farther away and it slides less with the camera. GS = world units per texture
+// width, G0 = the texture point under the bottom of the screen (just off the coast of Rio, so bays and coastline sit
+// near the camera and land fills the distance). Photo: NASA Blue Marble Next Generation (public domain), via GIBS.
+const float GK = 1.25;
+const float GS = 12000.0;
+const vec2 G0 = vec2(0.62, 0.69);
+const vec2 SUN = vec2(-260.0, 520.0);
 vec3 pre0;
 float A0;
 vec3 pre1;
@@ -95,6 +105,21 @@ vec3 skyAt(vec2 hp) {
                    : mix(vec4(0.0, 0.0588, 0.0847, 0.10), vec4(0.0), clamp((t - 0.4) / 0.3, 0.0, 1.0));
   return c * (1.0 - g.a) + g.rgb;
 }
+// What a gap in the cloud sea shows: the ground, darkened by the shadow of the clouds right above it (sun from
+// behind and to the left) and fading into "base" (the old navy/sky fill) with distance, as air piles up.
+vec3 groundAt(vec2 p, vec3 base) {
+  float dg = max((p.y - YH) / (TEX.y - YH), 0.035) / GK;
+  vec2 w = vec2(p.x - 1200.0 - uCam * (dg - PIV), 806.0) / dg;
+  vec3 g = texture2D(uGround, G0 + vec2(w.x, -w.y) / GS).rgb;
+  vec2 c = w + SUN;
+  float dc = 806.0 / max(c.y, 806.0);
+  vec2 uc = vec2(TEX.x * mirror1((1200.0 + c.x * dc) / TEX.x), YH + dc * (TEX.y - YH)) / TEX;
+  float cov = keyOf(lum(texture2D(uDeck, uc).rgb), texture2D(uM2, uc).b * 255.0) * smoothstep(0.035, 0.08, dc);
+  g *= 1.0 - 0.6 * cov;
+  // 11 km of air between the camera and the ground: it adds its own blue light (airlight), more over dark sea
+  g = g * 1.15 + vec3(0.03, 0.05, 0.095);
+  return mix(g, base, 1.0 - exp(-w.y / 9000.0));
+}
 vec3 heroAt(vec2 hp) {
   float s = uLay.z;
   vec2 p = vec2((hp.x - uLay.w) / s, 96.0 + (hp.y - 575.0) / s);
@@ -140,7 +165,9 @@ vec3 heroAt(vec2 hp) {
   vec3 c0 = pre0 + (1.0 - A0) * skyAt(hp);
   float y = hp.y;
   float f = y < 746.0 ? 0.55 * clamp((y - 620.0) / 126.0, 0.0, 1.0) : min(1.0, 0.55 + 0.45 * (y - 746.0) / 154.0);
-  return pre1 + (1.0 - A1) * mix(c0, NAVY, f);
+  vec3 base = mix(c0, NAVY, f);
+  if (uGnd > 0.0 && A1 < 0.999) base = mix(base, groundAt(p, base), uGnd);
+  return pre1 + (1.0 - A1) * base;
 }
 vec3 starsAt(vec2 q, float k) {
   vec3 acc = vec3(0.0);
