@@ -34,16 +34,17 @@ function wrap(s, cols) {
 
 export function drawCRT(E, dt, v) {
   const cv = E.crtCv;
-  if (!cv || !cv.isConnected) return;
+  // a canvas in the page (2D satellite) or an offscreen one with a fixed size (_lw x _lh), the texture of the 3D screen
+  if (!cv || (!cv.isConnected && !cv._lw)) return;
   const C = E.crt || (crtLine(E, 'hdr', 'em espera'), E.crt);
   C.t += dt;
   C.acc += dt;
   if (C.acc < 1 / 30) return;
   const step = C.acc;
   C.acc = 0;
-  const W = cv.clientWidth, H = cv.clientHeight;
+  const W = cv._lw || cv.clientWidth, H = cv._lh || cv.clientHeight;
   if (!W || !H) return;
-  const D = Math.min(window.devicePixelRatio || 1, 2);
+  const D = cv._lw ? 1 : Math.min(window.devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(W * D) || cv.height !== Math.round(H * D)) {
     cv.width = Math.round(W * D);
     cv.height = Math.round(H * D);

@@ -258,6 +258,7 @@ export class JourneyEngine {
   p4Ref = (el) => { this.p4 = el; };
   satRef = (el) => { this.sat1 = el; };
   crtRef = (el) => { this.crtCv = el; };
+  satGlRef = (el) => { this.satGl = el; };
   sat2Ref = (el) => { this.sat2 = el; };
   sat3Ref = (el) => { this.sat3 = el; };
   railRef = (el) => { this.railEl = el; };
@@ -655,13 +656,18 @@ export class JourneyEngine {
     ctx.globalAlpha = 1;
   }
   // ---------------------------------------------------------------- agent station: one agent, one beam to the operation, one conversation at a time
+  // size of the satellite photo (Sentinel-6, 1600x999): nearly the whole screen height, never wider than the screen
+  satSize(W, H) {
+    const w = Math.min(W * 0.95, (H * 1.05) / 0.624);
+    return { w: w, h: w * 0.624 };
+  }
   // Agent station on wide screens: no panel; the satellite (satFrame) carries the agent's output on its CRT.
   placeAgent(G, W, H, short, tbR, ov) {
-    const satW = Math.min(W * 0.9, (H * 1.2) / 0.896), satH = satW * 0.896;
-    const ax = W * 0.67, ay = Math.max(H * 0.64, (this.h2B || 0) + satH * 0.14);
+    const { w: satW, h: satH } = this.satSize(W, H);
+    const ax = W * 0.68, ay = Math.max(H * 0.7, (this.h2B || 0) + satH * 0.3);
     this.ag = { a: { x: ax, y: ay }, d: { x: ax, y: ay + satH * 0.45 }, sc: 1.5, fd: short ? 24 : 46, ld: short ? 19 : 23 };
   }
-  // The satellite (ORFEUS-SPAS, a photo; see .sat3d) is not part of a section, so it does not fade with them: it is
+  // The satellite (Sentinel-6, a NASA/JPL render; see .sat3d) is not part of a section, so it does not fade with them: it is
   // always at its final size and place, and the scroll brings it into view like page content. Scroll position s:
   // -1 at the end of the Segurança hold, 0 through the whole IA hold, +1 at the start of the Começar hold. Coming
   // down from Segurança it rises in from below the frame the moment the page starts moving; going on to Começar it
@@ -687,8 +693,8 @@ export class JourneyEngine {
     }
     if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
     this.satOn = true;
-    const satW = Math.min(W * 0.9, (H * 1.2) / 0.896), satH = satW * 0.896;
-    const ax = W * 0.67, ay = Math.max(H * 0.64, (this.h2B || 0) + satH * 0.14);
+    const { w: satW, h: satH } = this.satSize(W, H);
+    const ax = W * 0.68, ay = Math.max(H * 0.7, (this.h2B || 0) + satH * 0.3);
     // how far it travels: from just below the frame (s = -1) to just above it (s = +1), straight with the scroll,
     // so it shows up as soon as the page starts moving
     const e = s;
@@ -702,9 +708,53 @@ export class JourneyEngine {
     const tr = 'translate(' + ax.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
     if (el.style.transform !== tr) el.style.transform = tr;
     this.setO(el, 1);
+    // scroll speed in screens per second (smoothed): it gives the 3D satellite a push that it rides out
+    const v = this.satPrevY == null ? 0 : (this.ys - this.satPrevY) / Math.max(dt, 1e-3) / H;
+    this.satPrevY = this.ys;
+    this.satKick = (this.satKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.satKick || 0)) * Math.min(1, dt * 8);
+    this.sat3DLoad();
+    const S3 = this.s3d, gl = this.satGl;
+    if (S3 && gl) {
+      // the GL canvas is the size of the screen, its top-left on the screen's top-left when the satellite rests
+      const pos = -ax + 'px', top = -ay + 'px';
+      if (gl.style.left !== pos) gl.style.left = pos;
+      if (gl.style.top !== top) gl.style.top = top;
+      if (gl._w !== W || gl._h !== H) {
+        gl._w = W;
+        gl._h = H;
+        gl.style.width = W + 'px';
+        gl.style.height = H + 'px';
+      }
+      drawCRT(this, dt, 1);
+      S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, ay - H * 0.14, satW * 1.25);
+      S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick });
+      return;
+    }
     this.satTurn = { rz: s * 2, ry: 0 };
     this.floatSat(G, dt);
     drawCRT(this, dt, 1);
+  }
+  // the 3D satellite (three.js, ~150 KB) loads only when the satellite is first on screen, on wide screens with
+  // WebGL and full motion; until it is ready (or if it fails) the 2D photo stays
+  sat3DLoad() {
+    if (this.s3dTried || this.reduce || !this.satGl) return;
+    this.s3dTried = true;
+    const off = document.createElement('canvas');
+    off._lw = 560;
+    off._lh = 388;
+    import('./sat3d')
+      .then((m) => m.createSat3D(this.satGl, off))
+      .then((o) => {
+        if (this.dead) return o.dispose();
+        this.crtCv2d = this.crtCv;
+        this.crtCv = off;
+        this.s3d = o;
+        if (this.sat1) this.sat1.classList.add('gl');
+      })
+      .catch((err) => {
+        // stays on the 2D photo
+        if (typeof console !== 'undefined') console.warn('[sat3d]', err && err.message ? err.message : err);
+      });
   }
   // The satellite floats in orbit, the way things do up there: a very slow, steady drift and tumble (long, gentle
   // sines that never visibly loop) and a light lean toward the pointer that eases in with a lag of 1.4 s, like
@@ -717,7 +767,7 @@ export class JourneyEngine {
     const ease = (cur, target, tau) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
     this.smx = ease(this.smx || 0, this.mx || 0, 1.4);
     this.smy = ease(this.smy || 0, this.my || 0, 1.4);
-    const u = Math.min(G.vw * 0.9, (G.vh * 1.2) / 0.896) / 1000, tn = this.satTurn || { rz: 0, ry: 0 };
+    const u = this.satSize(G.vw, G.vh).w / 1000, tn = this.satTurn || { rz: 0, ry: 0 };
     const bx = (Math.sin(t * 0.12) * 10 + Math.sin(t * 0.047 + 1.3) * 6) * u - this.smx * 10 * u;
     const by = (Math.sin(t * 0.1 + 0.6) * 8 + Math.sin(t * 0.038 + 2.1) * 5) * u - this.smy * 6 * u;
     const rz = Math.sin(t * 0.08) * 1.6 + Math.sin(t * 0.031 + 0.8) * 0.8 + tn.rz;
@@ -1914,6 +1964,10 @@ export class JourneyEngine {
   }
   unmount() {
     this.dead = true;
+    if (this.s3d) {
+      this.s3d.dispose();
+      this.s3d = null;
+    }
     window.removeEventListener('scroll', this.onScroll, { capture: true });
     window.removeEventListener('scrollend', this.onScrollEnd, { capture: true });
     window.removeEventListener('wheel', this.onWheel);

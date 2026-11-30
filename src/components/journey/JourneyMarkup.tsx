@@ -58,6 +58,8 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
         {/* o satélite da estação Agente de IA fica fora das seções: ele não some no fade entre elas, a câmera chega até
             ele vindo da Segurança e passa por ele a caminho do Começar (engine: satFrame) */}
         <div ref={r("satRef")} className="satw a" aria-hidden="true">
+          {/* o satélite em 3D (sat3d.js), quando houver WebGL; a imagem 2D abaixo fica como reserva */}
+          <canvas ref={r("satGlRef")} className="sat-gl"></canvas>
           <div className="sc">
             <div className="sat3d">
               {/* foto real (NASA STS080-719-005, ORFEUS-SPAS) com um monitor CRT de verdade no painel da frente */}

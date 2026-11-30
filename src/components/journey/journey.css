@@ -437,23 +437,28 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .mk.on .b{animation:none}
 }
 .v2 [hidden]{display:none!important}
-/* O satélite da estação Agente de IA: uma foto real (NASA STS080-719-005, ORFEUS-SPAS à deriva diante do Columbia),
-   recortada do céu negro, com um monitor CRT de verdade (terminal DEC VT100, foto de Jason Scott, CC BY 2.0) montado
-   no painel da frente. O motor escolhe a largura (--sw, ocupando a seção; placeAgent) e o conjunto flutua em órbita:
+/* O satélite da estação Agente de IA: o Sentinel-6 Michael Freilich (ilustração NASA/JPL-Caltech PIA24107, em 4K),
+   recortado do céu, com um monitor CRT de verdade (terminal DEC VT100, foto de Jason Scott, CC BY 2.0) montado
+   na face de cima do corpo. O motor escolhe a largura (--sw, ocupando a seção; satFrame) e o conjunto flutua em órbita:
    desliza e gira devagar, se inclina para o ponteiro e a rolagem o traz e o leva (floatSat, no motor); o monitor
    fica um pouco à frente do corpo, então os giros mostram a profundidade. */
 .sat3d{position:absolute;left:50%;width:0;height:0;perspective:calc(var(--sw, 600px) * 3);z-index:2}
 .sat3d .rig{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;will-change:transform}
-.sat3d .sbd{position:absolute;left:calc(var(--sw, 600px) * -0.5);top:calc(var(--sw, 600px) * -0.448);width:var(--sw, 600px);height:calc(var(--sw, 600px) * 0.896);
-  background:url(/journey/orfeus-spas.webp) 0 0/100% 100% no-repeat}
-/* o monitor cobre o painel da frente (onde ficam os logotipos da foto); o fósforo verde (crt.js) fica no vidro do tubo */
-.sat3d .crt{position:absolute;left:calc(var(--sw, 600px) * -0.1375);top:calc(var(--sw, 600px) * -0.0547);width:calc(var(--sw, 600px) * 0.3375);height:calc(var(--sw, 600px) * 0.2123);transform:translateZ(calc(var(--sw, 600px) * 0.035));
+.sat3d .sbd{position:absolute;left:calc(var(--sw, 600px) * -0.5);top:calc(var(--sw, 600px) * -0.312);width:var(--sw, 600px);height:calc(var(--sw, 600px) * 0.624);
+  background:url(/journey/sentinel6.webp) 0 0/100% 100% no-repeat}
+/* o monitor cobre a face de cima do corpo (a grade de instrumentos e o anel); o fósforo verde (crt.js) fica no vidro */
+.sat3d .crt{position:absolute;left:calc(var(--sw, 600px) * -0.167);top:calc(var(--sw, 600px) * -0.2321);width:calc(var(--sw, 600px) * 0.401);height:calc(var(--sw, 600px) * 0.2522);transform:translateZ(calc(var(--sw, 600px) * 0.035));
   background:url(/journey/vt100.webp) 0 0/100% 100% no-repeat;filter:drop-shadow(0 calc(var(--sw, 600px) * 0.006) calc(var(--sw, 600px) * 0.014) rgba(0,0,0,0.6))}
 .sat3d .crt-cv,.sat3d .crt::after{position:absolute;left:17.9%;top:23.6%;width:53.9%;height:59.3%;border-radius:6% / 9%}
 .sat3d .crt-cv{display:block;background:#031006;box-shadow:inset 0 0 calc(var(--sw, 600px) * 0.004) rgba(0,0,0,0.9),0 0 calc(var(--sw, 600px) * 0.007) rgba(80,255,130,0.2)}
 .sat3d .crt::after{content:'';pointer-events:none;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,0.26) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 28% 18%,rgba(255,255,255,0.12),rgba(255,255,255,0) 42%),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,0.6) 100%)}
 @media (prefers-reduced-motion: reduce){.sat3d .rig{animation:none!important}}
+/* satélite em 3D: um canvas do tamanho da tela, preso à âncora do satélite (o motor o posiciona); quando ele está
+   pronto, a imagem 2D sai de cena */
+.satw .sat-gl{position:absolute;left:0;top:0;display:none;pointer-events:none}
+.satw.gl .sat-gl{display:block}
+.satw.gl .sc{display:none}
 /* Agente de IA em tela larga: só o selo e o título; o satélite ocupa a seção (o card da conversa fica no celular). */
 @media (min-width: 900px) and (min-height: 501px){
   .s3 .caps,.s3 .proof,.s3 .also,.agt.p3{display:none}
