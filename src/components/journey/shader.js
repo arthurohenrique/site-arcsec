@@ -19,7 +19,10 @@ uniform sampler2D uGround;
 #ifdef MW
 uniform sampler2D uMW;
 #endif
-uniform vec2 uLate;
+#ifdef NL
+uniform sampler2D uNL;
+#endif
+uniform vec3 uLate;
 uniform vec2 uRes;
 uniform vec4 uLay;
 uniform float uTime;
@@ -45,6 +48,16 @@ const float GK = 1.25;
 const float GS = 12000.0;
 const vec2 G0 = vec2(0.62, 0.69);
 const vec2 SUN = vec2(-260.0, 520.0);
+// City lights are only seen at night, from orbit, where the ground is dark: they are drawn GLS times smaller than the
+// day plate (cities as points, not blobs). Measured on the Começar station: the screen below the quote reads
+// v = GL0.y - 0.29..0.57, so GL0.y = 1.35 (past the edge: the plate is mirrored) keeps the open sea under the text
+// and puts the lit coast of Rio between the quote and the horizon, the inland towns fading towards the limb.
+const vec2 GL0 = vec2(0.55, 1.35);
+const float GLS = 4.0;
+vec2 gUV;
+vec2 gUVL;
+float gFog;
+vec3 cityL;
 vec3 pre0;
 float A0;
 vec3 pre1;
@@ -113,7 +126,10 @@ vec3 skyAt(vec2 hp) {
 vec3 groundAt(vec2 p, vec3 base) {
   float dg = max((p.y - YH) / (TEX.y - YH), 0.035) / GK;
   vec2 w = vec2(p.x - 1200.0 - uCam * (dg - PIV), 806.0) / dg;
-  vec3 g = texture2D(uGround, G0 + vec2(w.x, -w.y) / GS).rgb;
+  gUV = G0 + vec2(w.x, -w.y) / GS;
+  gUVL = GL0 + vec2(w.x, -w.y) * GLS / GS;
+  gFog = 1.0 - exp(-w.y / 9000.0);
+  vec3 g = texture2D(uGround, gUV).rgb;
   vec2 c = w + SUN;
   float dc = 806.0 / max(c.y, 806.0);
   vec2 uc = vec2(TEX.x * mirror1((1200.0 + c.x * dc) / TEX.x), YH + dc * (TEX.y - YH)) / TEX;
@@ -121,7 +137,7 @@ vec3 groundAt(vec2 p, vec3 base) {
   g *= 1.0 - 0.6 * cov;
   // 11 km of air between the camera and the ground: it adds its own blue light (airlight), more over dark sea
   g = g * 1.15 + vec3(0.03, 0.05, 0.095);
-  return mix(g, base, 1.0 - exp(-w.y / 9000.0));
+  return mix(g, base, gFog);
 }
 vec3 heroAt(vec2 hp) {
   float s = uLay.z;
@@ -169,7 +185,20 @@ vec3 heroAt(vec2 hp) {
   float y = hp.y;
   float f = y < 746.0 ? 0.55 * clamp((y - 620.0) / 126.0, 0.0, 1.0) : min(1.0, 0.55 + 0.45 * (y - 746.0) / 154.0);
   vec3 base = mix(c0, NAVY, f);
-  if (uLate.x > 0.0 && A1 < 0.999) base = mix(base, groundAt(p, base), uLate.x);
+  if (uLate.x > 0.0 && A1 < 0.999) {
+    base = mix(base, groundAt(p, base), uLate.x);
+#ifdef NL
+    // the cities of the same crop, as the night satellite saw them; they shine through the gaps (and faintly
+    // through thin cloud), dimmed by the air with distance. main() adds them on the night side only.
+    if (uLate.z > 0.0) {
+      // mip bias -1.5: a town is a few texels, so the usual mip average would put it out
+      vec3 nl = max(texture2D(uNL, gUVL, -1.5).rgb - vec3(0.06, 0.05, 0.13), 0.0);
+      // soft ceiling: small towns keep their glow, the metropolis does not burn out
+      nl = 1.0 - exp(-nl * 2.2);
+      cityL = nl * 1.5 * (1.0 - gFog) * (1.0 - 0.85 * A1) * uLate.x * uLate.z;
+    }
+#endif
+  }
   return pre1 + (1.0 - A1) * base;
 }
 // The atmosphere seen edge-on, by altitude in km: colors measured down a column of a daytime ISS photo of the limb
@@ -231,6 +260,7 @@ void main() {
   float apex0 = 575.0 + 27.0 * uLay.z;
   float day = smoothstep(uNight.y - uNight.z, uNight.y + uNight.z, q.x);
   float dusk = (1.0 - abs(2.0 * day - 1.0)) * step(0.001, uNight.z);
+  cityL = vec3(0.0);
   vec3 col;
   vec3 starC = vec3(0.0);
   if (dist >= 0.0) {
@@ -262,6 +292,8 @@ void main() {
   vec3 moon = vec3(0.30, 0.40, 0.62) * pow(max(ml, 0.0), 1.8) + vec3(0.003, 0.005, 0.014);
   moon += vec3(0.045, 0.06, 0.10) * exp(-abs(dist) / 34.0) + vec3(0.02, 0.03, 0.055) * exp(-abs(dist) / 120.0);
   col = mix(dark, moon, uMoon.x) * uMoon.y;
+  // city lights switch on behind the terminator as it sweeps across (they are light, not lit: no darkening)
+  col += cityL * (1.0 - day) * uMoon.y;
   col += vec3(0.42, 0.6, 1.0) * uMoon.z * (0.2 * exp(-abs(dist) / 16.0) + 0.07 * exp(-abs(dist) / 110.0)) * uMoon.y;
   gl_FragColor = vec4(col + starC * uMoon.y, 1.0);
 }`;

@@ -77,6 +77,7 @@ Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega,
    As outras placas do palco também precisam de uma linha nos créditos:
    - **Via Láctea** (`public/journey/milkyway.jpg`): NASA/Goddard SVS, Deep Star Maps 2020; Gaia DR2: ESA/Gaia/DPAC. A NASA pede o crédito.
    - **Chão** (`public/journey/ground.jpg`): NASA Blue Marble Next Generation, domínio público; crédito opcional.
+   - **Luzes das cidades** (`public/journey/lights.jpg`): NASA VIIRS Black Marble 2016, domínio público; crédito opcional.
    - **Borda da atmosfera:** só as cores, medidas na foto ISS067-E-070919 (NASA, domínio público); a foto não vai para o site.
 7. **Telefone divergente.** O README diz (62) 99540-9803 e o rodapé diz (62) 99126-3197. Definir o correto.
 
