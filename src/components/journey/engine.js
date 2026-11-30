@@ -198,12 +198,12 @@ export class JourneyEngine {
   //    renders within 6/255 of the unrolled form on <0.01% of the pixels.
   //  - unrolled: one call per instance with the values written in. Fallback for GPUs without enough fragment
   //    uniforms or without EXT_shader_texture_lod / OES_standard_derivatives.
-  fsFull(loop) {
+  fsFull(loop, mw) {
     const f = (v) => v.toFixed(3), NL = String.fromCharCode(10);
     const G = this.tufts();
     const n = G.reduce((s, l) => s + l.length, 0);
     let src = this.FS
-      .replace('//@X', loop ? '#extension GL_EXT_shader_texture_lod : enable' + NL + '#extension GL_OES_standard_derivatives : enable' + NL + '#define TUFT_GRAD' : '')
+      .replace('//@X', (loop ? '#extension GL_EXT_shader_texture_lod : enable' + NL + '#extension GL_OES_standard_derivatives : enable' + NL + '#define TUFT_GRAD' : '') + (mw ? NL + '#define MW' : ''))
       .replace('//@U', loop ? 'uniform vec4 uTI[' + n + '];' + NL + 'uniform vec4 uTR[' + n + '];' + NL + 'uniform vec4 uTS[' + n + '];' : '');
     let k = 0;
     G.forEach((list, g) => {
@@ -1846,7 +1846,9 @@ export class JourneyEngine {
       gl.compileShader(s);
       return s;
     };
-    const vs = sh(gl.VERTEX_SHADER, this.VS), fs = sh(gl.FRAGMENT_SHADER, this.fsFull(loop));
+    // the Milky Way plate needs a 9th texture unit, which WebGL 1 does not promise (almost every GPU has 16)
+    const mw = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) >= 9;
+    const vs = sh(gl.VERTEX_SHADER, this.VS), fs = sh(gl.FRAGMENT_SHADER, this.fsFull(loop, mw));
     const pr = gl.createProgram();
     gl.attachShader(pr, vs);
     gl.attachShader(pr, fs);
@@ -1869,11 +1871,14 @@ export class JourneyEngine {
     tex(3, imgs[3], false);
     tex(5, imgs[4], true);
     tex(6, imgs[5], false);
-    // late plates (photos of the later stations) start as a 1x1 navy pixel; lateTex() swaps the photo in
-    gl.activeTexture(gl.TEXTURE7);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([15, 20, 41]));
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    // late plates (photos of the later stations) start as a 1x1 pixel; lateTex() swaps the photo in
+    this.LATE.forEach((P) => {
+      if (P.unit === 8 && !mw) return;
+      gl.activeTexture(gl.TEXTURE0 + P.unit);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(P.fill));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    });
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
@@ -1897,12 +1902,12 @@ export class JourneyEngine {
     const loc = gl.getAttribLocation(pr, 'a');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    [['uDeck', 0], ['uPuff', 1], ['uM1', 2], ['uM2', 3], ['uNoise', 4], ['uAtl', 5], ['uSky', 6], ['uGround', 7]].forEach(([n, u]) => gl.uniform1i(gl.getUniformLocation(pr, n), u));
+    [['uDeck', 0], ['uPuff', 1], ['uM1', 2], ['uM2', 3], ['uNoise', 4], ['uAtl', 5], ['uSky', 6], ['uGround', 7], ['uMW', 8]].forEach(([n, u]) => gl.uniform1i(gl.getUniformLocation(pr, n), u));
     if (loop) this.tuftUniforms(gl, pr);
     const U = {};
-    ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon', 'uGnd'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uLay', 'uTime', 'uOff', 'uCam', 'uFx', 'uAsc', 'uLook', 'uNight', 'uMoon', 'uLate'].forEach((n) => { U[n] = gl.getUniformLocation(pr, n); });
     gl.uniform1f(U.uFx, 1);
-    gl.uniform1f(U.uGnd, 0);
+    gl.uniform2f(U.uLate, 0, 0);
     // GPU timer (Chromium): measures what the stage really costs, so the budget sees a GPU at its limit even at 60 fps
     let tq = null;
     try {
@@ -1910,29 +1915,37 @@ export class JourneyEngine {
     } catch (e) {
       tq = null;
     }
-    return { gl: gl, cv: cv, U: U, tq: tq, qs: [], gnd: 0, gndOn: false };
+    return { gl: gl, cv: cv, U: U, tq: tq, qs: [], mw: mw, late: [0, 0], lateOn: [false, false] };
   }
-  // Photos of the later stations load after the stage is up, so they never delay the opening. WebGL 1 only promises
-  // 8 texture units and the stage already used 7: unit 7 holds the ground, and the next plates have to share units
-  // (packed channels or a day/night atlas) instead of adding new ones.
-  async lateTex(L) {
-    try {
-      const im = new Image();
-      im.src = '/journey/ground.jpg';
-      await im.decode();
-      if (this.dead || !this.layers || this.layers[0] !== L || L.gl.isContextLost()) return;
-      const gl = L.gl;
-      gl.activeTexture(gl.TEXTURE7);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
-      L.gndOn = true;
-    } catch (err) {
-      // no ground photo: the gaps keep the navy fill
-    }
+  // Photos of the later stations. They load after the stage is up, so they never delay the opening, and each fades
+  // in over ~1.2 s (uLate.x / .y). WebGL 1 only promises 8 texture units: the ground takes the 8th; the Milky Way
+  // uses a 9th only where the GPU has one (otherwise the sky keeps just the drawn stars).
+  LATE = [
+    { url: '/journey/ground.jpg', unit: 7, fill: [15, 20, 41], wrapS: 'MIRRORED_REPEAT', wrapT: 'MIRRORED_REPEAT' },
+    // NASA/Goddard SVS Deep Star Maps 2020 (Gaia DR2: ESA/Gaia/DPAC), the galactic band, 360 degrees wide
+    { url: '/journey/milkyway.jpg', unit: 8, fill: [0, 0, 0], wrapS: 'REPEAT', wrapT: 'CLAMP_TO_EDGE' }
+  ];
+  lateTex(L) {
+    this.LATE.forEach(async (P, i) => {
+      if (P.unit === 8 && !L.mw) return;
+      try {
+        const im = new Image();
+        im.src = P.url;
+        await im.decode();
+        if (this.dead || !this.layers || this.layers[0] !== L || L.gl.isContextLost()) return;
+        const gl = L.gl;
+        gl.activeTexture(gl.TEXTURE0 + P.unit);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl[P.wrapS]);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl[P.wrapT]);
+        L.lateOn[i] = true;
+      } catch (err) {
+        // no photo: the stage keeps the 1x1 fill (navy gaps, or just the drawn stars)
+      }
+    });
   }
   drawStage(L, q, G) {
     const gl = L.gl, cv = L.cv;
@@ -1949,7 +1962,7 @@ export class JourneyEngine {
     gl.uniform4f(L.U.uLook, G.a, G.drift, G.tilt, G.stars);
     gl.uniform4f(L.U.uNight, G.E, G.T, G.w, this.cam);
     gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, G.km);
-    gl.uniform1f(L.U.uGnd, L.gnd);
+    gl.uniform2f(L.U.uLate, L.late[0], L.late[1]);
     const X = L.tq;
     let qo = null;
     if (X && L.qs.length < 6) {
@@ -2021,10 +2034,15 @@ export class JourneyEngine {
       // Full rate while something on screen moves (scroll, pointer, opening, fade-in); the clouds alone drift
       // a few px per second, so 30 fps is enough for them and halves the GPU work while the visitor reads.
       const L0 = this.layers[0];
-      // the ground photo fades in over ~1.2 s once uploaded
-      if (L0.gndOn && L0.gnd < 1) L0.gnd = Math.min(1, L0.gnd + dt / 1.2);
-      const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled ||
-        (L0.gndOn && L0.gnd < 1);
+      // late photos fade in over ~1.2 s once uploaded
+      let fading = false;
+      for (let i = 0; i < 2; i++) {
+        if (L0.lateOn[i] && L0.late[i] < 1) {
+          L0.late[i] = Math.min(1, L0.late[i] + dt / 1.2);
+          fading = true;
+        }
+      }
+      const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled || fading;
       if (busy || now - this.drawT >= 29) {
         this.drawStage(this.layers[0], this.legacy ? Math.min(window.devicePixelRatio || 1, 1.25) : this.RS[this.rsI], G);
         this.drawT = now;

@@ -16,7 +16,10 @@ uniform sampler2D uNoise;
 uniform sampler2D uAtl;
 uniform sampler2D uSky;
 uniform sampler2D uGround;
-uniform float uGnd;
+#ifdef MW
+uniform sampler2D uMW;
+#endif
+uniform vec2 uLate;
 uniform vec2 uRes;
 uniform vec4 uLay;
 uniform float uTime;
@@ -166,7 +169,7 @@ vec3 heroAt(vec2 hp) {
   float y = hp.y;
   float f = y < 746.0 ? 0.55 * clamp((y - 620.0) / 126.0, 0.0, 1.0) : min(1.0, 0.55 + 0.45 * (y - 746.0) / 154.0);
   vec3 base = mix(c0, NAVY, f);
-  if (uGnd > 0.0 && A1 < 0.999) base = mix(base, groundAt(p, base), uGnd);
+  if (uLate.x > 0.0 && A1 < 0.999) base = mix(base, groundAt(p, base), uLate.x);
   return pre1 + (1.0 - A1) * base;
 }
 // The atmosphere seen edge-on, by altitude in km: colors measured down a column of a daytime ISS photo of the limb
@@ -184,6 +187,20 @@ vec3 limbAt(float km) {
   c = mix(c, vec3(0.0, 0.004, 0.02), clamp((km - 70.0) / 15.0, 0.0, 1.0));
   return c * (1.0 - smoothstep(85.0, 100.0, km));
 }
+#ifdef MW
+// The Milky Way behind the stars: the galactic band of a real all-sky map, tilted across the upper sky, 150 degrees
+// of it across the screen width. It is the farthest layer, so it slides least with the pointer (uNight.w).
+vec3 milkyAt(vec2 q) {
+  // falling to the right: above the headline on the left, behind the (opaque) panel on the right, with the bright
+  // galactic core in the gap between them and clear of the menu
+  vec2 r = q - vec2(0.5 * uLay.x, 0.18 * uLay.y) + vec2(uNight.w * 2.0, 0.0);
+  float dg = 150.0 / uLay.x;
+  vec2 g = vec2(dot(r, vec2(0.951, 0.309)), dot(r, vec2(-0.309, 0.951))) * dg;
+  vec2 uv = vec2(0.5 + g.x / 360.0, 0.5 + g.y / 90.0);
+  vec3 c = max(texture2D(uMW, uv).rgb - 0.07, 0.0) * 1.4;
+  return c * (1.0 - smoothstep(0.38, 0.5, abs(uv.y - 0.5)));
+}
+#endif
 vec3 starsAt(vec2 q, float k) {
   vec3 acc = vec3(0.0);
   for (int L = 0; L < 2; L++) {
@@ -234,6 +251,10 @@ void main() {
     vec3 glowC = mix(vec3(0.38, 0.62, 1.0), vec3(1.0, 0.48, 0.18), dusk);
     col += glowC * a * (0.3 * exp(-up / 2.2) + 0.2 * dusk * exp(-up / 26.0));
     starC = starsAt(q, k) * uLook.w * smoothstep(12.0, 140.0, up);
+#ifdef MW
+    // faint by day (IA), fuller at night (Começar)
+    if (uLate.y > 0.0) starC += milkyAt(q) * uLook.w * uLate.y * mix(0.75, 0.35, uNight.x) * smoothstep(12.0, 140.0, up);
+#endif
     starC += vec3(0.22, 0.5, 1.0) * a * (0.5 * exp(-up / 1.8) + 0.08 * exp(-up / 14.0)) * (1.0 - day) * uNight.x;
   }
   vec3 dark = col * mix(0.28, 1.0, day) * uNight.x;
