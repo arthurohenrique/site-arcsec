@@ -1,6 +1,6 @@
 # Redesign "Camadas": o que falta para aplicar o novo modelo
 
-Atualizado em 23/11/2026. Protótipo de referência: board **Main v2**, Version 43, no canvas https://claude.ai/artifact/9C8ytNQJZXtVDfnaG2AE7z (privado; só abre para quem tiver acesso).
+Atualizado em 01/12/2026. Protótipo de referência: board **Main v2**, Version 43, no canvas https://claude.ai/artifact/9C8ytNQJZXtVDfnaG2AE7z (privado; só abre para quem tiver acesso).
 
 ## 1. Onde estamos
 
@@ -9,7 +9,7 @@ O protótipo é uma viagem de rolagem só de ida, em cinco estações, sobre um 
 | Estação | Cena | Conteúdo | Estado |
 |---|---|---|---|
 | 0 · Entrada (atmosfera) | Mar de nuvens; abertura "eclipse" com o logo sendo escrito | H1 "Do site à IA, com segurança em cada camada." e 3 atalhos | Aprovado no storyboard |
-| 1 · Site (nuvem) | Nó "seu site, no ar" no tufo-âncora | Abas de tipo de site e prévia do navegador | v37; ainda não revisado no novo padrão |
+| 1 · Site (nuvem) | Balão de sondagem levando um celular com o site vivo | Lista de tipos de site; no celular, card com abas e o site vivo no navegador | Decidido em 01/12/2026, no novo padrão |
 | 2 · Cibersegurança (atmosfera) | 3 camadas de defesa e ameaças simuladas | Painel com as camadas e a linha "ataque parado na…" | v38; ainda não revisado no novo padrão |
 | 3 · Agente de IA (órbita) | Um satélite e um feixe até "SUA OPERAÇÃO" | 4 capacidades clicáveis e conversa de demonstração | v42, no novo padrão |
 | 4 · Começar (noite) | Borda do planeta como barra de progresso | 4 etapas e painel "Seu projeto" com o botão de diagnóstico | v43, no novo padrão |
@@ -35,7 +35,7 @@ Todos os textos abaixo são provisórios e precisam passar pelo time comercial e
 
 ### A2. Revisar Site e Cibersegurança no novo padrão
 Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega, um exemplo concreto e um único elemento animado.
-- **Site:** avaliar se a prévia do navegador mais o nó na nuvem já cumprem esse papel, ou se a lista de tipos deve ir para a esquerda como nas estações 3 e 4.
+- **Site:** decidido em 01/12/2026, entre dois protótipos (balão com celular e avião em cruzeiro): "seu site, no ar" ao pé da letra. Um balão de sondagem de látex sobe pelo mar de nuvens e leva, sob o paraquedas, um celular cuja tela é o site do tipo em foco, vivo (`screen.js`): a página carrega em etapas, rola até o botão principal, recebe um toque e mostra a resposta ("simulação" na barra de endereço). O celular pendura como pêndulo e gira na linha; a rolagem o faz balançar. Em tela larga não há card nem linha-guia; no celular, sem WebGL ou com movimento reduzido fica o card, com o mesmo site vivo no lugar dos blocos cinza (parado, com movimento reduzido). A proporção do balão é uma licença (um real teria ~40 vezes a altura do celular): o vento o leva para trás e para a direita, para caber inteiro abaixo do menu. Falta validar os textos e as empresas de exemplo das páginas (A1) e conferir os domínios, que podem existir de verdade.
 - **Cibersegurança:** decidido em 30/11/2026, entre dois protótipos (bólido e tempestade com raios): um ataque por vez, como um bólido real em câmera lenta, parado na altitude da camada em foco (Prevenção: explode no alto e ilumina o mar de nuvens; Detecção: fragmenta e cada pedaço é seguido; Resposta: explode logo acima das nuvens). Sem linhas desenhadas para as camadas. Falta decidir se o "clique no céu" fica, por coerência com o Agente, onde o clique foi removido.
 
 ### A3. Entrada
@@ -75,6 +75,7 @@ Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega,
 5. **Prova social.** O roadmap (`ARCSEC-evolucao-site.md`) aponta essa falta. Decidir onde entram clientes ou depoimentos sem poluir as estações; talvez entre o Agente e o Começar, ou no rodapé.
 6. **Foto do hero.** É CC BY 4.0 (4300streetcar) e exige crédito visível. Manter o crédito ou trocar por foto licenciada antes de publicar.
    As fotos da NASA usadas nas estações entram na mesma linha de créditos (a NASA pede o crédito e proíbe sugerir endosso):
+   - **Balão, paraquedas e celular da estação Site** (`site3d.js`) e as "fotos" das páginas simuladas (`screen.js`): feitos em código, sem imagem nem modelo de terceiros; não pedem crédito.
    - **Satélite 3D** (`public/journey/ssl1300-q.glb`): modelo "Space Systems Loral (SSL-1300)" do acervo NASA 3D Resources (github.com/nasa/NASA-3D-Resources), convertido aqui sem a compressão Draco e com a geometria quantizada (KHR_mesh_quantization), para o three.js ler sem decodificador. Pesa 4,0 MB e só carrega em tela larga, quando o satélite aparece; dá para reduzir com uma simplificação de malha.
    - **Satélite 2D, reserva** (`public/journey/sentinel6.webp`): Sentinel-6 Michael Freilich, ilustração NASA/JPL-Caltech, imagem PIA24107, usada sem WebGL ou com movimento reduzido. Crédito "NASA/JPL-Caltech"; a política de imagens do JPL permite o uso com crédito, sem sugerir endosso.
    - **Faces do monitor 3D** (`public/journey/vt100-front.webp`, `vt100-side.webp`): recortes da mesma foto do VT100 (Jason Scott, CC BY 2.0).

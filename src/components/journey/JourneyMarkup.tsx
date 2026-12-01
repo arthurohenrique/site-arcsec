@@ -1,6 +1,5 @@
 // Marcação da jornada "Camadas", gerada a partir do protótipo (board Main v2, versão 43).
 // Os textos ficam aqui; o motor (engine.js) troca conteúdo, classes e posições em tempo real.
-import type { CSSProperties } from 'react';
 import { ProofBlock, SiteTypeList } from './JourneyExtras';
 
 export type JourneyVals = {
@@ -72,6 +71,11 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               </div>
             </div>
           </div>
+        </div>
+        {/* o balão de sondagem da estação Site, com o celular que mostra o site vivo: fica fora das seções, como o
+            satélite (engine: siteFrame; site3d.js) */}
+        <div ref={r("siteWRef")} className="sitew" aria-hidden="true">
+          <canvas ref={r("siteGlRef")} className="site-gl"></canvas>
         </div>
         <header className="hdr">
           <a className="brand" href="#" data-go="0" aria-label="ARCSEC Tecnologia, início">
@@ -166,89 +170,11 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   <i></i>
                   <i></i>
                   <i></i>
-                  <span className="url">suaempresa.com.br</span>
+                  <span className="url">duartelins.com.br · simulação</span>
                 </div>
                 <div className="bview">
-                  <div className="mk on" data-ty="0">
-                    <i className="b o" style={{ left: "4%", top: "5%", width: "92%", height: "11%", "--i": "0" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "7%", top: "9.5%", width: "9%", "--i": "1" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "58%", top: "9.5%", width: "7%", "--i": "2" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "68%", top: "9.5%", width: "7%", "--i": "3" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "78%", top: "9.5%", width: "7%", "--i": "4" } as CSSProperties}></i>
-                    <i className="b l xl" style={{ left: "7%", top: "25%", width: "40%", "--i": "5" } as CSSProperties}></i>
-                    <i className="b l xl" style={{ left: "7%", top: "34%", width: "30%", "--i": "6" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "7%", top: "45%", width: "36%", "--i": "7" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "7%", top: "51%", width: "28%", "--i": "8" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "7%", top: "59%", width: "15%", height: "8%", "--i": "9" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "56%", top: "23%", width: "37%", height: "42%", "--i": "10" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "4%", top: "72%", width: "28%", height: "22%", "--i": "11" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "36%", top: "72%", width: "28%", height: "22%", "--i": "12" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "68%", top: "72%", width: "28%", height: "22%", "--i": "13" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "7%", top: "79%", width: "16%", "--i": "14" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "39%", top: "79%", width: "16%", "--i": "15" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "71%", top: "79%", width: "16%", "--i": "16" } as CSSProperties}></i>
-                  </div>
-                  <div className="mk" data-ty="1">
-                    <i className="b o" style={{ left: "4%", top: "5%", width: "92%", height: "11%", "--i": "0" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "7%", top: "9.5%", width: "9%", "--i": "1" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "34%", top: "7.5%", width: "30%", height: "6%", "--i": "2" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "88%", top: "7.5%", width: "5%", height: "6%", "--i": "3" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "4%", top: "21%", width: "28%", height: "22%", "--i": "4" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "4%", top: "46%", width: "18%", "--i": "5" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "4%", top: "52%", width: "8%", height: "4%", "--i": "6" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "36%", top: "21%", width: "28%", height: "22%", "--i": "7" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "36%", top: "46%", width: "18%", "--i": "8" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "36%", top: "52%", width: "8%", height: "4%", "--i": "9" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "68%", top: "21%", width: "28%", height: "22%", "--i": "10" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "68%", top: "46%", width: "18%", "--i": "11" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "68%", top: "52%", width: "8%", height: "4%", "--i": "12" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "4%", top: "59%", width: "28%", height: "22%", "--i": "13" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "4%", top: "84%", width: "18%", "--i": "14" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "4%", top: "90%", width: "8%", height: "4%", "--i": "15" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "36%", top: "59%", width: "28%", height: "22%", "--i": "16" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "36%", top: "84%", width: "18%", "--i": "17" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "36%", top: "90%", width: "8%", height: "4%", "--i": "18" } as CSSProperties}></i>
-                    <i className="b " style={{ left: "68%", top: "59%", width: "28%", height: "22%", "--i": "19" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "68%", top: "84%", width: "18%", "--i": "20" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "68%", top: "90%", width: "8%", height: "4%", "--i": "21" } as CSSProperties}></i>
-                  </div>
-                  <div className="mk" data-ty="2">
-                    <i className="b o" style={{ left: "3%", top: "5%", width: "17%", height: "90%", "--i": "0" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "6%", top: "12%", width: "10%", "--i": "1" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "6%", top: "22%", width: "10%", "--i": "2" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "6%", top: "32%", width: "10%", "--i": "3" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "6%", top: "42%", width: "10%", "--i": "4" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "23%", top: "5%", width: "23%", height: "20%", "--i": "5" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "48.5%", top: "5%", width: "23%", height: "20%", "--i": "6" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "74%", top: "5%", width: "23%", height: "20%", "--i": "7" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "26%", top: "10%", width: "10%", "--i": "8" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "51.5%", top: "10%", width: "10%", "--i": "9" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "77%", top: "10%", width: "10%", "--i": "10" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "26%", top: "17%", width: "7%", height: "3%", "--i": "11" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "51.5%", top: "17%", width: "11%", height: "3%", "--i": "12" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "77%", top: "17%", width: "5%", height: "3%", "--i": "13" } as CSSProperties}></i>
-                    <i className="b o" style={{ left: "23%", top: "30%", width: "74%", height: "65%", "--i": "14" } as CSSProperties}>
-                      <svg viewBox="0 0 100 60" preserveAspectRatio="none">
-                        <polygon points="0,60 0,48 12,42 24,45 36,33 48,37 60,25 72,29 84,15 100,19 100,60" fill="rgba(255,255,255,0.06)"></polygon>
-                        <polyline points="0,48 12,42 24,45 36,33 48,37 60,25 72,29 84,15 100,19" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="1.4" vectorEffect="non-scaling-stroke"></polyline>
-                      </svg>
-                    </i>
-                  </div>
-                  <div className="mk" data-ty="3">
-                    <i className="b o" style={{ left: "4%", top: "5%", width: "92%", height: "11%", "--i": "0" } as CSSProperties}></i>
-                    <i className="b l" style={{ left: "7%", top: "9.5%", width: "9%", "--i": "1" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "84%", top: "7.5%", width: "9%", height: "6%", "--i": "2" } as CSSProperties}></i>
-                    <i className="b l xl" style={{ left: "18%", top: "26%", width: "64%", "--i": "3" } as CSSProperties}></i>
-                    <i className="b l xl" style={{ left: "28%", top: "36%", width: "44%", "--i": "4" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "30%", top: "47%", width: "40%", "--i": "5" } as CSSProperties}></i>
-                    <i className="b g" style={{ left: "41%", top: "56%", width: "18%", height: "10%", "--i": "6" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "16%", top: "74%", width: "10%", "--i": "7" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "31%", top: "74%", width: "10%", "--i": "8" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "46%", top: "74%", width: "10%", "--i": "9" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "61%", top: "74%", width: "10%", "--i": "10" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "76%", top: "74%", width: "10%", "--i": "11" } as CSSProperties}></i>
-                    <i className="b l s" style={{ left: "25%", top: "87%", width: "50%", "--i": "12" } as CSSProperties}></i>
-                  </div>
+                  {/* o site do tipo em foco, vivo (screen.js; o motor troca o endereço acima) */}
+                  <canvas ref={r("scrRef")} className="scr-cv"></canvas>
                 </div>
               </div>
               <ul className="feats" aria-live="polite">

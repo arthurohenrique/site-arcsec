@@ -171,17 +171,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .bbar i{display:block;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.25)}
 .url{margin-left:8px;flex:1;padding:3px 10px;border-radius:9999px;background:rgba(255,255,255,0.06);font-size:10.5px;color:rgba(255,255,255,0.6)}
 .bview{position:relative;height:196px}
-.mk{position:absolute;inset:0;display:none}
-.mk.on{display:block}
-.mk .b{position:absolute;display:block;border-radius:4px;background:rgba(255,255,255,0.12)}
-.mk .b.l{height:6px;border-radius:3px;background:rgba(255,255,255,0.34)}
-.mk .b.l.xl{height:10px;border-radius:5px;background:rgba(255,255,255,0.5)}
-.mk .b.l.s{background:rgba(255,255,255,0.18)}
-.mk .b.g{background:#00D67A}
-.mk .b.o{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.22);box-sizing:border-box}
-.mk .b svg{position:absolute;inset:0;width:100%;height:100%}
-.mk.on .b{animation:bIn .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i) * 45ms)}
-@keyframes bIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 .feats{list-style:none;margin:12px 2px 0;padding:0;display:grid;gap:6px}
 .feats li{display:flex;align-items:center;gap:9px;font-size:13px;color:rgba(255,255,255,0.88)}
 .feats li svg{flex:none}
@@ -226,6 +215,13 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 
 .satw{position:absolute;left:0;top:0;z-index:2;will-change:transform}
 .satw .sc{transform:none}
+
+/* Site: the weather balloon carrying the phone (engine.js siteFrame, site3d.js) and the live site in the card's
+   browser window (screen.js). Once the balloon is in (wide screens with WebGL and full motion), the card steps aside. */
+.sitew{position:absolute;inset:0;z-index:2;pointer-events:none;visibility:hidden;overflow:hidden}
+.site-gl{position:absolute;left:0;top:0;display:block;will-change:transform}
+.scr-cv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#fff}
+.v2.site3d .p1{visibility:hidden}
 
 .cta{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:min(820px,calc(100% - 48px));display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;z-index:2}
 .cta .h2{font-size:40px}
@@ -434,7 +430,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .btn-p,.rl-m i,.ty,.lay,.tk,.m,.wi li{transition:none}
 .wc.run::before{animation:none}
 .m.t .sp,.dots i{animation:none}
-.mk.on .b{animation:none}
 }
 .v2 [hidden]{display:none!important}
 /* O satélite da estação Agente de IA: o Sentinel-6 Michael Freilich (ilustração NASA/JPL-Caltech PIA24107, em 4K),

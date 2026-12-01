@@ -7,6 +7,7 @@ import { STAGE_FS } from './shader';
 import { STAGE_SPR, STAGE_INST } from './tables';
 import { drawBolide } from './bolide';
 import { crtLine, drawCRT } from './crt';
+import { drawScreen, SITES, TOUR } from './screen';
 
 export class JourneyEngine {
   constructor(onRender) {
@@ -260,6 +261,9 @@ export class JourneyEngine {
   crtRef = (el) => { this.crtCv = el; };
   satGlRef = (el) => { this.satGl = el; };
   sat2Ref = (el) => { this.sat2 = el; };
+  siteWRef = (el) => { this.siteW = el; };
+  siteGlRef = (el) => { this.siteGl = el; };
+  scrRef = (el) => { this.scrCv = el; };
   sat3Ref = (el) => { this.sat3 = el; };
   railRef = (el) => { this.railEl = el; };
   pillRef = (el) => { this.pillEl = el; };
@@ -542,7 +546,8 @@ export class JourneyEngine {
     }
     // the Segurança leader gives way to the card's tracking lines while a threat is followed (bolide.js)
     // (the agent's screen sits on the satellite itself, so station 3 has no leader)
-    for (let i = 1; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
+    // (the agent's screen sits on the satellite itself and the site's on the balloon's phone: no leader for them)
+    for (let i = 1; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 && !(i === 1 && this.siteGone) ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
     // HUD
     const k = S.hold ? S.i : S.t < 0.5 ? S.i : S.j;
     if (k !== this.k) {
@@ -566,7 +571,8 @@ export class JourneyEngine {
     // the site station tours the kinds of site by itself until the visitor picks one
     if (vis[1] > 0.95 && this.tyPicked < 0 && !this.state.intro) {
       this.tyT += dt;
-      if (this.tyT > 3.6) this.setType((this.ty + 1) % this.TY.length, false);
+      // the live screen needs a whole loop (load, scroll, tap, answer) before moving on
+      if (this.tyT > TOUR) this.setType((this.ty + 1) % this.TY.length, false);
     }
     // the agent station plays one conversation at a time
     this.runTask(dt, vis[3]);
@@ -608,6 +614,7 @@ export class JourneyEngine {
   drawFx(G, dt) {
     const cv = this.fxEl, ctx = this.fxCtx;
     if (!cv || !ctx || !G) return;
+    this.siteFrame(G, dt);
     this.satFrame(G, dt);
     const vis = this.vis || [0, 0, 0, 0, 0];
     const v2 = G.Rc > 0 ? vis[2] : 0, v3 = G.Rc > 0 && this.ag ? vis[3] : 0, v4 = G.Rc > 0 && this.isWide(G.vw, G.vh) ? vis[4] : 0;
@@ -754,6 +761,87 @@ export class JourneyEngine {
       .catch((err) => {
         // stays on the 2D photo
         if (typeof console !== 'undefined') console.warn('[sat3d]', err && err.message ? err.message : err);
+      });
+  }
+  // ---------------------------------------------------------------- site station: the balloon (site3d.js, screen.js)
+  // On wide screens with WebGL and full motion, a weather balloon carries a phone whose screen is the live site; like
+  // the satellite it is outside the sections: at its place through the hold, coming up from below as the page
+  // arrives and leaving through the top as it goes on to Segurança (it rises on). Everywhere else (phones, no WebGL,
+  // reduced motion) the card stays, with the live site in its browser window.
+  siteFrame(G, dt) {
+    const vis = this.vis || [0, 0, 0, 0, 0];
+    const W = G.vw, H = G.vh, T = this.T;
+    let on = !!this.siteW && this.isWide(W, H) && T.hs.length > 4 && !this.reduce && !this.legacy;
+    let s = 0;
+    if (on) {
+      const ys = this.ys, a0 = T.he[0], a1 = T.hs[1], b0 = T.he[1], b1 = T.hs[2];
+      if (ys < a1) s = -Math.min(1, (a1 - ys) / Math.max(1, a1 - a0));
+      else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
+      if (s <= -1 || s >= 1) on = false;
+    }
+    // the 3D loads with the first look at the station; once it is in, the card is not shown on wide screens even
+    // while the balloon is out of frame (between stations), so the card never flashes in during the passages
+    if (this.isWide(W, H) && !this.reduce && !this.legacy && vis[1] > 0) this.site3DLoad();
+    const S3 = on ? this.s3s : null;
+    const show = !!S3;
+    if (show !== this.siteOn) {
+      this.siteOn = show;
+      if (this.siteW) this.siteW.style.visibility = show ? 'visible' : 'hidden';
+    }
+    const gone = !!this.s3s && this.isWide(W, H);
+    if (gone !== this.siteGone) {
+      this.siteGone = gone;
+      if (this.rootEl) this.rootEl.classList.toggle('site3d', gone);
+    }
+    // the card's screen
+    const cv = this.scrCv;
+    if (cv && vis[1] > 0.01 && !gone) {
+      const D = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(cv.clientWidth * D), h = Math.round(cv.clientHeight * D);
+      if (w > 0 && h > 0) {
+        if (cv.width !== w || cv.height !== h) {
+          cv.width = w;
+          cv.height = h;
+          cv._st = null;
+        }
+        drawScreen(this, cv, 'd', dt);
+      }
+    }
+    if (!show) return;
+    const gl = this.siteGl;
+    if (gl._w !== W || gl._h !== H) {
+      gl._w = W;
+      gl._h = H;
+      gl.style.width = W + 'px';
+      gl.style.height = H + 'px';
+    }
+    const tr = 'translate3d(0,' + (-s * H * 1.05).toFixed(1) + 'px,0)';
+    if (gl.style.transform !== tr) gl.style.transform = tr;
+    // scroll speed in screens per second (smoothed): a push the phone swings out
+    const v = this.sitePrevY == null ? 0 : (this.ys - this.sitePrevY) / Math.max(dt, 1e-3) / H;
+    this.sitePrevY = this.ys;
+    this.siteKick = (this.siteKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.siteKick || 0)) * Math.min(1, dt * 8);
+    const scr = drawScreen(this, this.phoneCv, 'm', dt);
+    S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), W * 0.66, H * 0.74, Math.max(200, Math.min(300, H * 0.25)));
+    S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.siteKick, scr: scr });
+  }
+  // three.js (shared with the satellite's chunk) and the balloon load only on wide screens with full motion; until it
+  // is ready (or if it fails) the card stays
+  site3DLoad() {
+    if (this.s3sTried || !this.siteGl) return;
+    this.s3sTried = true;
+    const ph = document.createElement('canvas');
+    ph.width = 624;
+    ph.height = 1350;
+    this.phoneCv = ph;
+    import('./site3d')
+      .then((m) => m.createBalloon(this.siteGl, ph))
+      .then((o) => {
+        if (this.dead) return o.dispose();
+        this.s3s = o;
+      })
+      .catch((err) => {
+        if (typeof console !== 'undefined') console.warn('[site3d]', err && err.message ? err.message : err);
       });
   }
   // The satellite floats in orbit, the way things do up there: a very slow, steady drift and tumble (long, gentle
@@ -1090,17 +1178,16 @@ export class JourneyEngine {
     this.ty = i;
     this.tyT = 0;
     if (user) this.tyPicked = i;
-    // the whole station, not only the panel: a variant may list the kinds of site in the text column too
+    // the whole station, not only the panel: the kinds of site are listed in the text column too
+    // (the live site itself follows this.ty: screen.js)
     Array.from((this.s1 || p).querySelectorAll('[data-ty]')).forEach((el) => {
       const on = +el.getAttribute('data-ty') === i;
       if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', on ? 'true' : 'false');
-      if (on && el.classList.contains('mk')) {
-        el.classList.remove('on');
-        void el.offsetWidth;
-      }
       el.classList.toggle('on', on);
     });
     for (let f = 0; f < 3; f++) this.setTextAttr(p, 'data-f', f, this.TY[i][f + 1]);
+    const u = p.querySelector('.url');
+    if (u) u.textContent = SITES[i].dom + ' · simulação';
     this.emit('jr:sel', { kind: 'ty', i: i, user: !!user });
   }
   // DOM events on the root (bubbling), for optional layers that react to the journey; nothing listens on the home
@@ -1967,6 +2054,10 @@ export class JourneyEngine {
     if (this.s3d) {
       this.s3d.dispose();
       this.s3d = null;
+    }
+    if (this.s3s) {
+      this.s3s.dispose();
+      this.s3s = null;
     }
     window.removeEventListener('scroll', this.onScroll, { capture: true });
     window.removeEventListener('scrollend', this.onScrollEnd, { capture: true });
