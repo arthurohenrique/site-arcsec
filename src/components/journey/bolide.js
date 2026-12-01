@@ -286,7 +286,7 @@ function track(E, S, G, L, sc, dt, ctx) {
   const kmOf = (x, y) => Math.max(0, (Math.hypot(x - L.cx, y - L.cy) - Rc) / sc * KM);
   const m = S.cur, hit = S.hit;
   if (hit) hit.t += dt;
-  let st = 'idle', title = 'Céu limpo', desc = 'Clique no céu para simular um ataque.';
+  let st = 'idle', title = 'Céu limpo', desc = 'Toque ou clique no céu para simular um ataque.';
   if (m) {
     const d = m.dens || 0, who = cap(m.type) + (m.user ? ' (seu)' : '');
     st = 'on';

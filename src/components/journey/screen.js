@@ -713,17 +713,29 @@ function build(ty, m, font, k, VH) {
   const P = painter(c, font, blocks);
   P.font = font;
   const pg = PAGES[ty](P, m, VH);
-  pg.cv = cv;
   pg.h = Math.min(pg.h, H);
+  // keep only the page's real height (the tall scratch canvas is ~9 MB on a phone screen)
+  const ph = Math.ceil(pg.h * k);
+  if (ph < cv.height) {
+    const out = document.createElement('canvas');
+    out.width = cv.width;
+    out.height = ph;
+    out.getContext('2d').drawImage(cv, 0, 0);
+    cv.width = cv.height = 0;
+    pg.cv = out;
+  } else pg.cv = cv;
   pg.blocks = blocks.filter((b) => b.w > 1 && b.h > 1);
   return pg;
 }
 
 // ---------------------------------------------------------------- the frame
-// one loop: load, scroll to the button, tap, answer, back to the top (the station's own tour waits for it)
+// one loop: load, scroll to the button, tap, answer, back to the top. The station's tour moves on to the next kind of
+// site when a loop ends (E.scrDone), so a switch never cuts the scroll, the tap or the answer.
 export const TOUR = 9.2;
+// mode: 'm' the phone of the balloon (with its status and address bars), 'c' a narrow card (the phone layout, no
+// chrome: the card has its own address bar), 'd' a wide card (the desktop layout)
 export function drawScreen(E, cv, mode, dt) {
-  const m = mode === 'm';
+  const m = mode !== 'd', chromeOn = mode === 'm';
   const st = cv._st || (cv._st = { ty: -1, t: 0, acc: 1, pages: {}, fk: '' });
   const ty = E.ty | 0;
   if (st.ty !== ty) {
@@ -731,7 +743,10 @@ export function drawScreen(E, cv, mode, dt) {
     st.t = 0;
     st.acc = 1;
   } else st.t += dt;
-  if (st.t > TOUR) st.t = 1.9;
+  if (st.t > TOUR) {
+    st.t = 1.9;
+    E.scrDone = true;
+  }
   // reduced motion: the page as loaded, at the top, still
   if (E.reduce) st.t = 1.9;
   st.acc += dt;
@@ -739,7 +754,7 @@ export function drawScreen(E, cv, mode, dt) {
   st.acc = 0;
   const c = cv.getContext('2d');
   const LW = m ? 390 : 1100, k = cv.width / LW, LH = cv.height / k;
-  const top = m ? 96 : 0, VH = LH - top;
+  const top = chromeOn ? 96 : 0, VH = LH - top;
   // the page cache follows the font: pages drawn before the web font loaded are redrawn once it is in
   const fk = (typeof document !== 'undefined' && document.fonts && document.fonts.status) || '';
   if (fk !== st.fk) {
@@ -854,7 +869,7 @@ export function drawScreen(E, cv, mode, dt) {
     const s = SITES[ty].res, fs = m ? 13 : 15;
     c.font = '600 ' + fs + 'px ' + (E.font || 'sans-serif');
     const tw = c.measureText(s).width + (m ? 58 : 66), th = m ? 44 : 50;
-    const x = (LW - tw) / 2, y = LH - (m ? 108 : 40) - th + (1 - a) * 16;
+    const x = (LW - tw) / 2, y = LH - (chromeOn ? 108 : m ? 14 : 40) - th + (1 - a) * 16;
     c.globalAlpha = a;
     c.fillStyle = 'rgba(22,24,30,0.94)';
     rr(c, x, y, tw, th, th / 2);
@@ -869,7 +884,7 @@ export function drawScreen(E, cv, mode, dt) {
     c.fillText(s, x + 42, y + th / 2 + fs * 0.36);
     c.globalAlpha = 1;
   }
-  if (m) chrome(c, E, ty, t);
+  if (chromeOn) chrome(c, E, ty, t);
   return true;
 }
 

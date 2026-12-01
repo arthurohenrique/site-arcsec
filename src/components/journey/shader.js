@@ -227,5 +227,44 @@ void main() {
   moon += vec3(0.045, 0.06, 0.10) * exp(-abs(dist) / 34.0) + vec3(0.02, 0.03, 0.055) * exp(-abs(dist) / 120.0);
   col = mix(dark, moon, uMoon.x) * uMoon.y;
   col += vec3(0.42, 0.6, 1.0) * uMoon.z * (0.2 * exp(-abs(dist) / 16.0) + 0.07 * exp(-abs(dist) / 110.0)) * uMoon.y;
+  // Começar (uMoon.w = 1 + phase of the dawn, 0 when off): an orbital sunrise over the night side. Sunlight grazing
+  // the limb from below the horizon lights the high air first (the Earth's shadow sinks as the sun comes up), after
+  // a long path through the low air that takes out the blue: so the first light is a thin blue thread, then the
+  // orange and red band under it, then the sun itself, flattened by refraction, and its glare. Before it, the
+  // night limb shows the oxygen airglow, a faint green line some 95 km up.
+  if (uMoon.w > 0.5) {
+    float ph = uMoon.w - 1.0;
+    float nk = smoothstep(0.05, 0.3, 1.0 - uNight.x) * uMoon.y;
+    float xs = 0.9 * uLay.x;
+    float dxs = xs - 0.5 * uLay.x;
+    float yS = uAsc.x + (Rc > 0.0 ? Rc - sqrt(max(Rc * Rc - dxs * dxs, 0.0)) : 0.0) + uLook.z * dxs;
+    float upx = -dist, hx = abs(q.x - xs);
+    float hk = max(upx, 0.0) / uAtm * 1.06;
+    float above = step(0.0, upx);
+    float Lx = mix(140.0, 1300.0, ph * sqrt(ph));
+    float along = exp(-hx / Lx);
+    float hs = mix(44.0, -4.0, smoothstep(0.0, 0.85, ph)) + hx * 0.012 * (1.0 - ph);
+    float lit = smoothstep(hs - 3.0, hs + 6.0, hk);
+    vec3 dens = TR0 * exp(-hk / 8.0);
+    float haze = TM0 * exp(-hk / 1.2);
+    vec3 Tt = exp(-(dens + vec3(haze)) * 1.6);
+    vec3 dawn = SUNC * Tt * (dens * 0.05 + vec3(haze * 0.06)) * lit * along * smoothstep(0.04, 0.3, ph) * 42.0 * above;
+    // the clouds just under the limb near the sun catch the red light first
+    float below = max(dist, 0.0);
+    dawn += vec3(1.0, 0.46, 0.22) * 0.16 * exp(-hx / (Lx * 0.55)) * exp(-below / 46.0) * smoothstep(0.35, 0.85, ph) * (1.0 - above);
+    // the sun: rises out of the limb, reddened and squashed while low, then white
+    float el = mix(-36.0, 15.0, smoothstep(0.7, 1.0, ph));
+    vec2 sp = vec2(xs, yS - el);
+    float sq = mix(0.5, 1.0, smoothstep(0.0, 16.0, el));
+    // (smoothstep with edge0 >= edge1 and pow with a negative base are undefined in GLSL: some GPUs return NaN)
+    float disc = (1.0 - smoothstep(0.88, 1.06, length((q - sp) / vec2(8.5, 8.5 * sq)))) * above;
+    vec3 sunC = mix(vec3(1.0, 0.42, 0.14), vec3(1.0, 0.96, 0.9), smoothstep(0.0, 13.0, el));
+    float rs = length(q - sp), seen = smoothstep(-14.0, 3.0, el);
+    float glare = exp(-rs / 18.0) * 1.1 + exp(-rs / 95.0) * 0.32 + exp(-abs(q.y - sp.y) / 2.5) * exp(-abs(q.x - sp.x) / 240.0) * 0.45;
+    // airglow: on the night limb, washed out as the dawn light comes along it
+    float agu = (hk - 95.0) / 5.5;
+    float ag = exp(-agu * agu) * above * (1.0 - 0.85 * along * smoothstep(0.2, 0.9, ph));
+    col += (dawn + sunC * (disc * 5.0 + glare * seen) + vec3(0.32, 0.78, 0.42) * 0.12 * ag) * nk;
+  }
   gl_FragColor = vec4(col + starC * uMoon.y, 1.0);
 }`;

@@ -77,16 +77,22 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
         <div ref={r("siteWRef")} className="sitew" aria-hidden="true">
           <canvas ref={r("siteGlRef")} className="site-gl"></canvas>
         </div>
+        {/* protótipo do Começar: dentro da Cúpula da ISS, com o checklist de voo e o emblema da missão (engine: cupFrame;
+            cupola3d.js, checklist.js) */}
+        <div ref={r("cupWRef")} className="cupw" aria-hidden="true">
+          <canvas ref={r("cupGlRef")} className="cup-gl"></canvas>
+        </div>
         <header className="hdr">
           <a className="brand" href="#" data-go="0" aria-label="ARCSEC Tecnologia, início">
             <img src="/journey/arcsec-mark.png" alt="" />
           </a>
           <nav className="nav" aria-label="Navegação principal">
             <button type="button" className="nl" data-go="1">Site</button>
-            <button type="button" className="nl" data-go="2">Cibersegurança</button>
             <button type="button" className="nl" data-go="3">Agente de IA</button>
+            <button type="button" className="nl" data-go="2">Cibersegurança</button>
+            {/* o diagnóstico só é oferecido no Começar: aqui fica só o caminho até lá */}
+            <button type="button" className="nl" data-go="4">Começar</button>
             <a className="nl" href="#">Sobre</a>
-            <button type="button" className="btn-p sm" data-go="4">Diagnóstico gratuito</button>
           </nav>
         </header>
         <main>
@@ -126,21 +132,13 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </g>
               </svg>
               <h1 id="t0" className="h1">
-                <span className="h1i">Sites.</span> <span className="h1i">Segurança.</span> <span className="h1i">IA.</span>
+                {/* (o espaço antes da quebra: no celular a quebra some e as palavras não podem colar) */}
+                Sites, IA e segurança{" "}
                 <br />
-                <span className="gr">Três frentes, uma equipe.</span>
+                com uma só equipe.
               </h1>
-              <p className="pp hp">A ARCSEC cria sites que performam, protege a sua operação e coloca agentes de IA para trabalhar pela sua empresa.</p>
-              <div className="ctas">
-                <button type="button" className="btn-p" data-go="4">
-                  {"Diagnóstico gratuito de 30 min "}
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                    <polyline points="12 5 19 12 12 19"></polyline>
-                  </svg>
-                </button>
-                <a className="btn-s" href="#">Conhecer a ARCSEC</a>
-              </div>
+              <p className="pp hp">A ARCSEC cria sites que performam, coloca agentes de IA para trabalhar pela sua empresa e protege a sua operação.</p>
+              {/* só os textos: o diagnóstico é oferecido no Começar, ao fim da viagem */}
             </div>
           </section>
           <section ref={r("s1Ref")} className="sec s1" data-sec="1" aria-labelledby="t1">
@@ -177,7 +175,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   <canvas ref={r("scrRef")} className="scr-cv"></canvas>
                 </div>
               </div>
-              <ul className="feats" aria-live="polite">
+              <ul className="feats">
                 <li>
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="5 12.5 10 17 19 7.5"></polyline>
@@ -203,48 +201,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <span className="c">Sistemas sob medida</span>
               <span className="c">Hospedagem e backup</span>
               <span className="c">Infraestrutura e suporte</span>
-            </div>
-          </section>
-          <section ref={r("s2Ref")} className="sec s2" data-sec="2" aria-labelledby="t2">
-            <div className="tb">
-              <span className="badge">
-                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                </svg>
-                Cibersegurança
-              </span>
-              <h2 id="t2" className="h2">Três camadas entre a ameaça e a sua operação.</h2>
-              <p className="pp">Prevenção, detecção e resposta trabalhando juntas, 24 horas por dia. Toque ou clique no céu para simular um ataque.</p>
-            </div>
-            <div ref={r("p2Ref")} className="panel p2 dfn">
-              {/* enxuto: uma linha discreta, a ameaça da vez como título (escrita pelo motor, bolide.js; as linhas de
-                  rastreio saem daqui) e as três camadas, só a do foco acesa e com a sua frase */}
-              <span className="dk">Defesa em camadas · simulação</span>
-              <div className="trk" data-st="idle" aria-hidden="true">
-                <b className="trk-t" data-k="tt">Céu limpo</b>
-                <span className="trk-d" data-k="td">Clique no céu para simular um ataque.</span>
-              </div>
-              <div className="lays" role="tablist" aria-label="Camadas de defesa">
-                <button type="button" role="tab" className="lay on" data-lay="0" aria-selected="true">
-                  <span className="ln">Prevenção</span>
-                  <span className="ld">Fecha as portas antes do ataque.</span>
-                </button>
-                <button type="button" role="tab" className="lay" data-lay="1" aria-selected="false">
-                  <span className="ln">Detecção</span>
-                  <span className="ld">Vigia 24 horas e acha o que passou.</span>
-                </button>
-                <button type="button" role="tab" className="lay" data-lay="2" aria-selected="false">
-                  <span className="ln">Resposta</span>
-                  <span className="ld">Contém, recupera e documenta.</span>
-                </button>
-              </div>
-            </div>
-            <ProofBlock kind="lay" />
-            <div className="also">
-              <span className="al">Também nesta camada</span>
-              <span className="c">Diagnóstico de segurança</span>
-              <span className="c">Consultoria</span>
-              <span className="c">Monitoramento contínuo</span>
             </div>
           </section>
           <section ref={r("s3Ref")} className="sec s3" data-sec="3" aria-labelledby="t3">
@@ -368,10 +324,55 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </div>
               </div>
             </div>
+            {/* a avaliação de quem contratou as três frentes: no pé esquerdo, sob o satélite (veio do Começar, onde agora
+                está a Cúpula) */}
+            <ProofBlock kind="end" />
             <div className="also">
               <span className="al">Também em órbita</span>
               <span className="c">Automação de processos</span>
               <span className="c">Integrações entre sistemas</span>
+            </div>
+          </section>
+          <section ref={r("s2Ref")} className="sec s2" data-sec="2" aria-labelledby="t2">
+            <div className="tb">
+              <span className="badge">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                Cibersegurança
+              </span>
+              <h2 id="t2" className="h2">Três camadas entre a ameaça e a sua operação.</h2>
+              <p className="pp">Prevenção, detecção e resposta trabalhando juntas, 24 horas por dia. Toque ou clique no céu para simular um ataque.</p>
+            </div>
+            <div ref={r("p2Ref")} className="panel p2 dfn">
+              {/* enxuto: uma linha discreta, a ameaça da vez como título (escrita pelo motor, bolide.js; as linhas de
+                  rastreio saem daqui) e as três camadas, só a do foco acesa e com a sua frase */}
+              <span className="dk">Defesa em camadas · simulação</span>
+              <div className="trk" data-st="idle" aria-hidden="true">
+                <b className="trk-t" data-k="tt">Céu limpo</b>
+                <span className="trk-d" data-k="td">Toque ou clique no céu para simular um ataque.</span>
+              </div>
+              <div className="lays" role="tablist" aria-label="Camadas de defesa">
+                <button type="button" role="tab" className="lay on" data-lay="0" aria-selected="true">
+                  <span className="ln">Prevenção</span>
+                  <span className="ld">Fecha as portas antes do ataque.</span>
+                </button>
+                <button type="button" role="tab" className="lay" data-lay="1" aria-selected="false">
+                  <span className="ln">Detecção</span>
+                  <span className="ld">Vigia 24 horas e acha o que passou.</span>
+                </button>
+                <button type="button" role="tab" className="lay" data-lay="2" aria-selected="false">
+                  <span className="ln">Resposta</span>
+                  <span className="ld">Contém, recupera e documenta.</span>
+                </button>
+              </div>
+            </div>
+            <ProofBlock kind="lay" />
+            <div className="also">
+              <span className="al">Também nesta camada</span>
+              <span className="c">Diagnóstico de segurança</span>
+              <span className="c">Consultoria</span>
+              <span className="c">Monitoramento contínuo</span>
             </div>
           </section>
           <section ref={r("s4Ref")} className="sec s4" data-sec="4" aria-labelledby="t4">
@@ -406,6 +407,17 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   <span className="cd">monitoramento, suporte e melhorias</span>
                 </button>
               </div>
+              {/* dentro da Cúpula o card sai: a conversão fica aqui, ao lado do checklist */}
+              <div className="s4cta">
+                <a className="btn-p" href="#">
+                  {"Agendar diagnóstico gratuito "}
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
+                </a>
+                <button type="button" className="lnk" data-go="3">ou fale antes com o nosso agente</button>
+              </div>
             </div>
             <div ref={r("p4Ref")} className="panel p4 prj">
               <div className="ph">
@@ -419,7 +431,7 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   </span>
                   <span className="an">
                     Seu projeto
-                    <span className="as" data-k="pt">Site, segurança e IA</span>
+                    <span className="as" data-k="pt">Site, IA e segurança</span>
                   </span>
                 </span>
                 <span className="tag">
@@ -454,7 +466,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 <button type="button" className="lnk" data-go="3">ou fale antes com o nosso agente</button>
               </div>
             </div>
-            <ProofBlock kind="end" />
             <div className="also">
               <span className="al">Também fazemos</span>
               <span className="c">Infraestrutura e suporte</span>
@@ -474,12 +485,12 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <span>Site</span>
               <i></i>
             </button>
-            <button type="button" className="rl-m" data-go="2" data-m="1" style={{ top: "128.7px" }}>
-              <span>Segurança</span>
+            <button type="button" className="rl-m" data-go="3" data-m="1" style={{ top: "128.7px" }}>
+              <span>IA</span>
               <i></i>
             </button>
-            <button type="button" className="rl-m" data-go="3" data-m="2" style={{ top: "195.3px" }}>
-              <span>IA</span>
+            <button type="button" className="rl-m" data-go="2" data-m="2" style={{ top: "195.3px" }}>
+              <span>Segurança</span>
               <i></i>
             </button>
             <button type="button" className="rl-m" data-go="4" data-m="3" style={{ top: "262px" }}>

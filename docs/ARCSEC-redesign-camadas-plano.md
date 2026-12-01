@@ -12,7 +12,7 @@ O protótipo é uma viagem de rolagem só de ida, em cinco estações, sobre um 
 | 1 · Site (nuvem) | Balão de sondagem levando um celular com o site vivo | Lista de tipos de site; no celular, card com abas e o site vivo no navegador | Decidido em 01/12/2026, no novo padrão |
 | 2 · Cibersegurança (atmosfera) | 3 camadas de defesa e ameaças simuladas | Painel com as camadas e a linha "ataque parado na…" | v38; ainda não revisado no novo padrão |
 | 3 · Agente de IA (órbita) | Um satélite e um feixe até "SUA OPERAÇÃO" | 4 capacidades clicáveis e conversa de demonstração | v42, no novo padrão |
-| 4 · Começar (noite) | Borda do planeta como barra de progresso | 4 etapas e painel "Seu projeto" com o botão de diagnóstico | v43, no novo padrão |
+| 4 · Começar (noite) | Nascer do sol visto da órbita: as etapas são as fases do amanhecer | 4 etapas e painel "Seu projeto" com o botão de diagnóstico | Decidido em 01/12/2026, no novo padrão |
 
 ### Regras já decididas
 
@@ -37,6 +37,7 @@ Todos os textos abaixo são provisórios e precisam passar pelo time comercial e
 Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega, um exemplo concreto e um único elemento animado.
 - **Site:** decidido em 01/12/2026, entre dois protótipos (balão com celular e avião em cruzeiro): "seu site, no ar" ao pé da letra. Um balão de sondagem de látex sobe pelo mar de nuvens e leva, sob o paraquedas, um celular cuja tela é o site do tipo em foco, vivo (`screen.js`): a página carrega em etapas, rola até o botão principal, recebe um toque e mostra a resposta ("simulação" na barra de endereço). O celular pendura como pêndulo e gira na linha; a rolagem o faz balançar. Em tela larga não há card nem linha-guia; no celular, sem WebGL ou com movimento reduzido fica o card, com o mesmo site vivo no lugar dos blocos cinza (parado, com movimento reduzido). A proporção do balão é uma licença (um real teria ~40 vezes a altura do celular): o vento o leva para trás e para a direita, para caber inteiro abaixo do menu. Falta validar os textos e as empresas de exemplo das páginas (A1) e conferir os domínios, que podem existir de verdade.
 - **Cibersegurança:** decidido em 30/11/2026, entre dois protótipos (bólido e tempestade com raios): um ataque por vez, como um bólido real em câmera lenta, parado na altitude da camada em foco (Prevenção: explode no alto e ilumina o mar de nuvens; Detecção: fragmenta e cada pedaço é seguido; Resposta: explode logo acima das nuvens). Sem linhas desenhadas para as camadas. Falta decidir se o "clique no céu" fica, por coerência com o Agente, onde o clique foi removido.
+- **Começar:** decidido em 01/12/2026, entre dois protótipos (nascer do sol e lançamento de foguete visto da órbita). As quatro etapas são as fases de um nascer do sol orbital, calculado no shader do palco pela mesma física da atmosfera (luz rasante, avermelhada pelo caminho longo no ar baixo): 01 Diagnóstico, noite com a linha verde do airglow (~95 km); 02 Mapeamento, a primeira luz, um fio azul na borda; 03 Implementação, a faixa laranja e vermelha e as nuvens aquecendo; 04 Operação contínua, o sol sai da borda, achatado pela refração, e o dia avança. Ao voltar da 04 para a 01 o sol se põe ("o ciclo recomeça"). Saem a linha pontilhada, os marcadores e o rótulo da borda. O verde do airglow e o laranja do amanhecer são cores da natureza, como o laranja do bólido. Pendências: no celular o card cobre boa parte da borda e do sol; com movimento reduzido o palco WebGL fica desligado e a estação mostra a imagem estática (`sb/end_*.jpg`), sem o amanhecer.
 
 ### A3. Entrada
 - **Atalhos do hero:** os 3 atalhos ainda dizem "na nuvem · 11 km" etc. Confirmar se continuam assim ou se passam a usar os verbos das frentes.
@@ -48,7 +49,7 @@ Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega,
 
 ### A5. Telas intermediárias e celular
 - **900–1180 px (tablet deitado):** coluna esquerda apertada, descrições da lista escondidas e o satélite do agente fica rente ao planeta.
-- **Celular (< 900 px):** a cena do agente e a barra de progresso do Começar ficam desligadas; os painéis vão para o rodapé. Definir se o celular ganha uma versão mínima da cena.
+- **Celular (< 900 px):** a cena do agente fica desligada e os painéis vão para o rodapé; o nascer do sol do Começar está no palco e aparece, mas o card cobre boa parte dele. Definir se o celular ganha uma versão mínima da cena.
 - **Resoluções de referência para testar sempre:** 1440×900, 1366×768, 1280×720, 1316×560 (notebook com o canvas aberto), 1024×768 e 390×844.
 
 ### A6. Acessibilidade
@@ -78,9 +79,8 @@ Aplicar a mesma régua do Agente e do Começar: lista ou abas do que se entrega,
    - **Balão, paraquedas e celular da estação Site** (`site3d.js`) e as "fotos" das páginas simuladas (`screen.js`): feitos em código, sem imagem nem modelo de terceiros; não pedem crédito.
    - **Satélite 3D** (`public/journey/ssl1300-q.glb`): modelo "Space Systems Loral (SSL-1300)" do acervo NASA 3D Resources (github.com/nasa/NASA-3D-Resources), convertido aqui sem a compressão Draco e com a geometria quantizada (KHR_mesh_quantization), para o three.js ler sem decodificador. Pesa 4,0 MB e só carrega em tela larga, quando o satélite aparece; dá para reduzir com uma simplificação de malha.
    - **Satélite 2D, reserva** (`public/journey/sentinel6.webp`): Sentinel-6 Michael Freilich, ilustração NASA/JPL-Caltech, imagem PIA24107, usada sem WebGL ou com movimento reduzido. Crédito "NASA/JPL-Caltech"; a política de imagens do JPL permite o uso com crédito, sem sugerir endosso.
-   - **Faces do monitor 3D** (`public/journey/vt100-front.webp`, `vt100-side.webp`): recortes da mesma foto do VT100 (Jason Scott, CC BY 2.0).
+   - **Painel do agente no satélite** (`sat3d.js`, e em CSS na reserva 2D): feito em código (manta térmica, carcaça, moldura, display, LEDs e plaqueta), sem imagem de terceiros; não pede crédito. Substituiu o terminal DEC VT100 (foto de Jason Scott, CC BY 2.0), removido em 01/12/2026 por destoar do satélite de perto; o crédito dessa foto deixa de ser necessário.
    - **Rastro dos ataques** (`public/journey/perseid.webp`): Perseida de 11/08/2021 em Spruce Knob, NASA/Bill Ingalls, imagem NHQ202108110001.
-   - **Monitor CRT do satélite** (`public/journey/vt100.webp`): terminal DEC VT100, foto de Jason Scott, licença CC BY 2.0 (Wikimedia Commons, "DEC VT100 terminal.jpg"). **Crédito obrigatório**, por exemplo "Foto do terminal: Jason Scott, CC BY 2.0"; o recorte (sem teclado, com a tela substituída) é uma adaptação e deve ser indicado como tal.
 7. **Telefone divergente.** O README diz (62) 99540-9803 e o rodapé diz (62) 99126-3197. Definir o correto.
 
 ## 4. Fase C: levar para produção (Next 16 + React 19)

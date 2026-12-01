@@ -16,31 +16,23 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .ov [data-g]{opacity:0}
 .ov text{font-family:var(--font-poppins),sans-serif}
 .ov .lt{font-size:10.5px;font-weight:600;letter-spacing:.1em;fill:#fff}
-.ov .rn{font-size:10px;font-weight:700;letter-spacing:.12em;fill:rgba(255,255,255,0.55)}
-.ov .rt{font-size:13px;font-weight:600;fill:#fff}
 
 .hdr{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px var(--mx);box-sizing:border-box}
 .brand{display:flex;align-items:center}
 .brand img{height:32px;width:auto;display:block}
 .nav{display:flex;align-items:center;gap:4px}
-.nl{background:none;border:0;cursor:pointer;color:rgba(255,255,255,0.86);text-decoration:none;font-size:14px;font-weight:500;padding:10px 12px;border-radius:6px;transition:color .2s ease,background .2s ease;white-space:nowrap}
+.nl{background:none;border:0;cursor:pointer;color:rgba(255,255,255,0.86);text-decoration:none;font-size:14px;font-weight:500;padding:10px 12px;border-radius:6px;text-shadow:0 1px 10px rgba(2,6,20,0.55);transition:color .2s ease,background .2s ease;white-space:nowrap}
 .v2 a.nl{color:rgba(255,255,255,0.86)}
 .nl:hover{color:#00D67A;background:rgba(0,214,122,0.10)}
 .v2 a.nl:hover{color:#00D67A}
 .btn-p{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;box-sizing:border-box;padding:15px 30px;background:#00D67A;color:#0b0f21;border:0;border-radius:9999px;font-weight:600;font-size:17px;line-height:1.2;letter-spacing:-0.01em;text-decoration:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,214,122,0.22);transition:background .2s ease,transform .2s ease;white-space:nowrap}
 .v2 a.btn-p{color:#0b0f21}
 .btn-p:hover{background:#00b868;transform:translateY(-1px)}
-.btn-p.sm{min-height:44px;padding:10px 20px;margin-left:10px;font-size:14px}
-.btn-s{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;box-sizing:border-box;padding:15px 30px;background:rgba(15,20,41,0.35);color:#fff;border:1px solid rgba(255,255,255,0.32);border-radius:9999px;font-weight:600;font-size:17px;line-height:1.2;letter-spacing:-0.01em;text-decoration:none;cursor:pointer;backdrop-filter:blur(4px);transition:border-color .2s ease,color .2s ease;white-space:nowrap}
-.v2 a.btn-s{color:#fff}
-.btn-s:hover{border-color:#00D67A;color:#00D67A}
-.v2 a.btn-s:hover{color:#00D67A}
 
 .sec{position:absolute;inset:0;z-index:5;opacity:0;pointer-events:none;will-change:opacity,transform}
 .sec.s0{opacity:1;pointer-events:auto}
-.sec.lift{z-index:31}
 /* Station fully faded out (engine.js updateScene): no layer kept for it, its endless animations paused. */
-.sec.off,.sec.off .satw{will-change:auto}
+.sec.off{will-change:auto}
 .sec.off *,.sec.off *::before,.sec.off *::after{animation-play-state:paused!important}
 .tb{position:absolute;left:var(--mx);top:150px;width:min(640px,46vw);display:flex;flex-direction:column;align-items:flex-start;gap:14px;z-index:2}
 .s1 .tb{width:min(600px,44vw)}
@@ -53,7 +45,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .badge svg{width:14px;height:14px}
 .h1{margin:0;font-size:var(--t-h1);line-height:1.02;font-weight:700;letter-spacing:-0.04em;text-shadow:0 2px 18px rgba(2,3,10,0.6),0 0 2px rgba(2,3,10,0.5)}
 .h2{margin:0;font-size:var(--t-h2);line-height:1.08;font-weight:700;letter-spacing:-0.03em;text-shadow:0 2px 18px rgba(2,3,10,0.85),0 0 2px rgba(2,3,10,0.6)}
-.gr{background:linear-gradient(135deg,#00D67A,#009E80);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 2px 12px rgba(2,3,10,0.55))}
 .h1,.h2{text-wrap:balance}
 .pp{margin:0;font-size:18px;line-height:1.6;color:rgba(255,255,255,0.82);text-shadow:0 1px 12px rgba(2,3,10,0.85)}
 
@@ -63,12 +54,8 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .hcol{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;box-sizing:border-box;padding:84px 24px 64px;text-align:center;z-index:2;pointer-events:none}
 .hcol > *{pointer-events:auto}
 .hlogo{width:clamp(170px,25vh,280px);max-width:60%;height:auto;display:block;margin-bottom:clamp(20px,3.6vh,40px);overflow:visible}
-.hlogo.hid{opacity:0}
 .hcol .hp{max-width:min(940px,100%);margin-top:clamp(16px,2.8vh,32px);font-size:clamp(18px,min(1.8vw,2.6vh),27px);line-height:1.5;text-wrap:balance}
 .ctas{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:30px}
-.hcol .ctas{margin-top:clamp(26px,4.6vh,54px);gap:16px}
-.hcol .btn-p,.hcol .btn-s{min-height:clamp(52px,6.6vh,72px);padding:0 clamp(28px,2.4vw,44px);font-size:clamp(17px,min(1.5vw,2vh),22px)}
-.hcol .btn-p svg{width:1.05em;height:1.05em}
 
 .panel{position:absolute;right:180px;top:200px;width:420px;box-sizing:border-box;padding:20px 22px;border-radius:12px;background:linear-gradient(145deg,rgba(23,33,66,0.88) 0%,rgba(11,15,33,0.9) 100%);border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 40px rgba(2,3,10,0.45);z-index:3}
 /* sem backdrop-filter: o fundo já é ~90% opaco (o blur quase não aparecia) e, sobre o palco animado, era refeito a cada quadro */
@@ -127,6 +114,8 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .wc{flex:none;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:9999px;border:1px solid rgba(255,255,255,0.24);font-size:11px;font-weight:600;color:rgba(255,255,255,0.85);white-space:nowrap}
 .wc::before{content:'';display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.75}
 .wc.id{border-style:dashed}
+/* Mapeamento: a prioridade, entre o "identificado" tracejado e o "entregue" cheio */
+.wc.pr{border-color:rgba(255,255,255,0.5);color:#fff}
 .wc.ok{background:#ffffff;border-color:#ffffff;color:#0b0f21}
 .wc.run{border-color:rgba(255,255,255,0.6);color:#fff}
 .wc.run::before{animation:pls 1.2s ease-in-out infinite}
@@ -145,13 +134,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .tag i{display:block;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(225,236,255,0.95)}
 .row{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:14px;color:rgba(255,255,255,0.7)}
 .row b{color:#fff;font-weight:600;white-space:nowrap}
-.chk{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,0.08);font-size:14px;color:#fff}
-.chk svg{flex:none}
-.chk .ix{display:none}
-.chk.no .ic2{display:none}
-.chk.no .ix{display:block}
-.chk.no span{color:rgba(255,255,255,0.75)}
-.fn{margin:10px 0 0;font-size:12px;color:rgba(255,255,255,0.5)}
 .msg{padding:12px 14px;border-radius:12px 12px 12px 4px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);font-size:14px;line-height:1.5;color:#fff}
 .qrs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .qr{display:inline-flex;align-items:center;padding:6px 12px;border-radius:9999px;border:1px solid rgba(255,255,255,0.3);background:none;color:#fff;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
@@ -191,7 +173,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .last i{flex:none;display:block;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(225,236,255,0.95)}
 /* Defesa em camadas, enxuto: uma linha discreta, a ameaça da vez como título forte com uma linha sutil embaixo, e
    as três camadas como títulos; só a do foco fica acesa, com um fio à esquerda e a sua frase. */
-.dk{display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,0.42)}
+.dk{display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,0.62)}
 .trk{margin:10px 0 12px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08)}
 .trk-t{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:700;letter-spacing:-0.015em;line-height:1.25;color:#fff}
 .trk-t::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.3)}
@@ -200,7 +182,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 @keyframes trkP{50%{opacity:.3}}
 .trk-d{display:block;margin:5px 0 0 16px;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,0.5)}
 .dfn .lays{gap:2px;margin:0}
-.dfn .lay{display:block;padding:6px 0 6px 14px;background:none;border:0;border-left:2px solid transparent;border-radius:0;color:rgba(255,255,255,0.42)}
+.dfn .lay{display:block;padding:6px 0 6px 14px;background:none;border:0;border-left:2px solid transparent;border-radius:0;color:rgba(255,255,255,0.62)}
 .dfn .lay:hover{color:rgba(255,255,255,0.75)}
 .dfn .lay.on{background:none;border-left-color:#fff;color:#fff}
 .dfn .lay .ln{display:block;font-size:15px;font-weight:700;letter-spacing:-0.01em}
@@ -219,9 +201,25 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 /* Site: the weather balloon carrying the phone (engine.js siteFrame, site3d.js) and the live site in the card's
    browser window (screen.js). Once the balloon is in (wide screens with WebGL and full motion), the card steps aside. */
 .sitew{position:absolute;inset:0;z-index:2;pointer-events:none;visibility:hidden;overflow:hidden}
-.site-gl{position:absolute;left:0;top:0;display:block;will-change:transform}
+.site-gl{position:absolute;left:0;top:0;display:block}
 .scr-cv{position:absolute;inset:0;width:100%;height:100%;display:block;background:#fff}
 .v2.site3d .p1{visibility:hidden}
+
+/* Começar, protótipo da Cúpula (engine.js cupFrame, cupola3d.js): a moldura e a prancheta num canvas fora das seções;
+   com ela ativa, o card sai e o botão vem para a coluna de texto */
+.cupw{position:absolute;inset:0;z-index:2;pointer-events:none;visibility:hidden;overflow:hidden}
+.cup-gl{position:absolute;left:0;top:0;display:block}
+.s4cta{display:none}
+.v2.cupola .p4{visibility:hidden}
+.v2.cupola .s4cta{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-top:10px}
+/* the clipboard and the pen can be grabbed: no text selection starts on the empty part of the station while dragging */
+.v2.cupola .s4{-webkit-user-select:none;user-select:none}
+.v2.cupola .s4 .tb,.v2.cupola .s4 .proof{-webkit-user-select:text;user-select:text}
+.v2.cupdrag,.v2.cupdrag *{cursor:grabbing!important}
+/* a click on the checklist's open last line: the real button answers */
+.s4cta .btn-p.pulse{animation:ctaPulse 1.5s cubic-bezier(.2,.7,.2,1)}
+@keyframes ctaPulse{0%{box-shadow:0 0 0 0 rgba(0,214,122,0.7);transform:scale(1)}20%{transform:scale(1.04)}100%{box-shadow:0 0 0 22px rgba(0,214,122,0);transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.s4cta .btn-p.pulse{animation:none;outline:2px solid #00D67A;outline-offset:4px}}
 
 .cta{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:min(820px,calc(100% - 48px));display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;z-index:2}
 .cta .h2{font-size:40px}
@@ -230,11 +228,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .ctx{font-size:12px;color:rgba(255,255,255,0.62)}
 .s4 .also{bottom:56px}
 .copy{position:absolute;left:var(--mx);bottom:18px;margin:0;font-size:12px;color:rgba(255,255,255,0.45);z-index:2}
-.stepsm{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;margin:-1px;padding:0;border:0}
 
 .railw{position:absolute;inset:0;z-index:22;pointer-events:none;transition:opacity .6s ease}
-.railw.hid{opacity:0}
 .rail{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:166px;height:300px;pointer-events:auto}
 .rl-alt{font-size:13px;font-weight:600;color:#fff;text-align:right;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
 .rl-ph{font-size:9px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,0.62);text-align:right;margin-top:2px}
@@ -271,21 +267,18 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .hdr{padding:12px var(--mx)}
 .brand img{height:26px}
 .nl{font-size:13px;padding:8px 10px}
-.btn-p.sm{min-height:36px;padding:8px 14px}
 .tb{top:74px;gap:10px}
 .s1 .tb{width:min(500px,44vw)}
 .s2 .tb{width:min(808px,calc(100% - var(--mx) - 440px))}
 .s3 .tb{width:min(560px,calc(100% - 2 * var(--mx) - 440px))}
 .h2{font-size:36px}
 .pp{font-size:14.5px}
-.btn-p,.btn-s{min-height:46px;padding:11px 24px;font-size:15px}
+.btn-p{min-height:46px;padding:11px 24px;font-size:15px}
 .panel{padding:14px 18px}
 .p2{width:396px}
 .ph{margin-bottom:8px}
 .pt{font-size:15px}
 .row{padding:6px 0;font-size:13px}
-.chk{padding:5px 0;font-size:13px}
-.fn{font-size:11px;margin-top:8px}
 .chat{padding:12px 16px}
 .msg{padding:9px 12px;font-size:13px}
 .qrs{margin:10px 0}
@@ -337,8 +330,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .feats{margin-top:8px;gap:3px}
 .feats li{font-size:12px}
 .s1::before{content:'';position:absolute;left:0;top:0;bottom:0;width:min(900px,70%);background:linear-gradient(90deg,rgba(6,10,26,0.72) 0%,rgba(6,10,26,0.45) 45%,rgba(6,10,26,0) 100%);pointer-events:none}
-.ov .rn{font-size:9px;transform:translateY(6px)}
-.ov .rt{font-size:11.5px;transform:translateY(4px)}
 }
 @media (max-width: 1179px){
 .caps{width:300px}
@@ -347,23 +338,20 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 @media (max-width: 899px){
 .v2{--mx:16px}
 .nav .nl{display:none}
-.btn-p.sm{margin-left:0}
 /* texto em cima e painel embaixo, no fluxo da estação: um nunca cobre o outro */
 .sec:not(.s0){display:flex;flex-direction:column;box-sizing:border-box;padding:72px 16px 68px}
 .tb{position:relative;left:auto;right:auto;top:auto;width:auto!important;flex:none;margin-bottom:14px}
 .h1{font-size:clamp(38px,11.4vw,56px)}
 .h2{font-size:clamp(28px,8vw,36px)}
 .pp{font-size:14px}
-.btn-p,.btn-s{min-height:50px;padding:13px 24px;font-size:16px}
+.btn-p{min-height:50px;padding:13px 24px;font-size:16px}
 .hcol{padding:72px 16px 48px}
 .hcol .hp{font-size:17px}
 .ctas{margin-top:22px;gap:10px}
-.hcol .ctas{flex-direction:column;align-items:stretch;width:100%;max-width:400px;gap:12px}
-.hcol .btn-p,.hcol .btn-s{min-height:58px;padding:0 24px;font-size:18px}
 .panel{position:relative;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;width:auto!important;flex:none;margin-top:auto}
 .thr{height:clamp(110px,22vh,238px)}
 .bview{height:clamp(96px,19vh,196px)}
-.also,.satw,.copy,.hint{display:none}
+.also,.satw,.copy{display:none}
 .caps{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;border-top:0}
 .tk{grid-template-columns:auto minmax(0,1fr);column-gap:8px;padding:9px 10px;border:1px solid rgba(255,255,255,0.18);border-radius:8px;background:rgba(11,15,33,0.55)}
 .tk .ct{font-size:13px;white-space:normal}
@@ -371,12 +359,15 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .tk.on::before{display:none}
 .tk.on b,.tk.on .ct{color:#0b0f21}
 .cta{top:96px}
-.stepsm{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:6px 0 0;padding:0;list-style:none;font-size:12px;color:rgba(255,255,255,0.7)}
 }
 /* celular em pé: cada frente do título na sua linha */
 @media (max-width: 899px) and (orientation: portrait){
-.h1i{display:block}
 .h1 br{display:none}
+}
+/* celular médio (até 900 px de altura, como os de 844): o painel do Começar, com título de 3 linhas e itens que quebram,
+   invadia a faixa da pílula de altitude e o link "ou fale antes" ficava coberto; a nota sai, o botão e o link ficam */
+@media (max-width: 899px) and (max-height: 900px) and (orientation: portrait){
+.s4 .pnote{display:none}
 }
 /* celular baixo (SE, 8, Androids compactos): a abertura e as estações encolhem para caber sem rolar por baixo do painel */
 @media (max-width: 899px) and (max-height: 760px) and (orientation: portrait){
@@ -390,8 +381,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .hcol{padding-bottom:24px}
 .hcol .h1{font-size:min(11.4vw,6.4vh)}
 .hcol .hp{font-size:15px;margin-top:12px}
-.hcol .ctas{margin-top:18px;gap:10px}
-.hcol .btn-p,.hcol .btn-s{min-height:50px;font-size:16px}
 }
 /* celular muito baixo (SE de 1ª geração e janelas pequenas): fica o essencial de cada estação */
 @media (max-width: 899px) and (max-height: 600px) and (orientation: portrait){
@@ -409,7 +398,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 }
 /* telas estreitas: o botão principal da abertura cabe inteiro */
 @media (max-width: 380px){
-.hcol .btn-p,.hcol .btn-s{padding:0 16px;font-size:16px}
 }
 /* abas dos tipos de site: duas por linha quando as quatro não cabem */
 @media (max-width: 559px){
@@ -423,7 +411,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 /* toque: alvos de pelo menos 44px nos controles da jornada */
 @media (pointer: coarse){
 .brand{padding:9px;margin:-9px}
-.btn-p.sm,.lay,.ty,.nl,.tk,.lnk{min-height:44px}
+.lay,.ty,.nl,.tk,.lnk{min-height:44px}
 .qr{min-height:40px}
 }
 @media (prefers-reduced-motion: reduce){
@@ -433,18 +421,18 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 }
 .v2 [hidden]{display:none!important}
 /* O satélite da estação Agente de IA: o Sentinel-6 Michael Freilich (ilustração NASA/JPL-Caltech PIA24107, em 4K),
-   recortado do céu, com um monitor CRT de verdade (terminal DEC VT100, foto de Jason Scott, CC BY 2.0) montado
-   na face de cima do corpo. O motor escolhe a largura (--sw, ocupando a seção; satFrame) e o conjunto flutua em órbita:
-   desliza e gira devagar, se inclina para o ponteiro e a rolagem o traz e o leva (floatSat, no motor); o monitor
-   fica um pouco à frente do corpo, então os giros mostram a profundidade. */
+   recortado do céu, com o painel do agente na face de cima do corpo. O motor escolhe a largura (--sw, ocupando a
+   seção; satFrame) e o conjunto flutua pouco em órbita (floatSat, no motor); o painel fica um pouco à frente do corpo,
+   então os giros mostram a profundidade. */
 .sat3d{position:absolute;left:50%;width:0;height:0;perspective:calc(var(--sw, 600px) * 3);z-index:2}
 .sat3d .rig{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;will-change:transform}
 .sat3d .sbd{position:absolute;left:calc(var(--sw, 600px) * -0.5);top:calc(var(--sw, 600px) * -0.312);width:var(--sw, 600px);height:calc(var(--sw, 600px) * 0.624);
   background:url(/journey/sentinel6.webp) 0 0/100% 100% no-repeat}
 /* o monitor cobre a face de cima do corpo (a grade de instrumentos e o anel); o fósforo verde (crt.js) fica no vidro */
-.sat3d .crt{position:absolute;left:calc(var(--sw, 600px) * -0.167);top:calc(var(--sw, 600px) * -0.2321);width:calc(var(--sw, 600px) * 0.401);height:calc(var(--sw, 600px) * 0.2522);transform:translateZ(calc(var(--sw, 600px) * 0.035));
-  background:url(/journey/vt100.webp) 0 0/100% 100% no-repeat;filter:drop-shadow(0 calc(var(--sw, 600px) * 0.006) calc(var(--sw, 600px) * 0.014) rgba(0,0,0,0.6))}
-.sat3d .crt-cv,.sat3d .crt::after{position:absolute;left:17.9%;top:23.6%;width:53.9%;height:59.3%;border-radius:6% / 9%}
+/* (sem WebGL) o painel do agente desenhado em CSS como no 3D: carcaça anodizada escura, moldura de metal e o display */
+.sat3d .crt{position:absolute;left:calc(var(--sw, 600px) * -0.15);top:calc(var(--sw, 600px) * -0.21);width:calc(var(--sw, 600px) * 0.3);height:calc(var(--sw, 600px) * 0.236);transform:translateZ(calc(var(--sw, 600px) * 0.02));
+  border-radius:calc(var(--sw, 600px) * 0.006);background:linear-gradient(180deg,#2c3139,#1c1f25);box-shadow:inset 0 0 0 calc(var(--sw, 600px) * 0.0025) #545b66,0 calc(var(--sw, 600px) * 0.006) calc(var(--sw, 600px) * 0.016) rgba(0,0,0,0.6)}
+.sat3d .crt-cv,.sat3d .crt::after{position:absolute;left:8%;top:7%;width:84%;height:74%;border-radius:2%;box-sizing:border-box;border:calc(var(--sw, 600px) * 0.004) solid #7b828d}
 .sat3d .crt-cv{display:block;background:#031006;box-shadow:inset 0 0 calc(var(--sw, 600px) * 0.004) rgba(0,0,0,0.9),0 0 calc(var(--sw, 600px) * 0.007) rgba(80,255,130,0.2)}
 .sat3d .crt::after{content:'';pointer-events:none;
   background:repeating-linear-gradient(0deg,rgba(0,0,0,0.26) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 28% 18%,rgba(255,255,255,0.12),rgba(255,255,255,0) 42%),radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(0,0,0,0.6) 100%)}
@@ -454,10 +442,12 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .satw .sat-gl{position:absolute;left:0;top:0;display:none;pointer-events:none}
 .satw.gl .sat-gl{display:block}
 .satw.gl .sc{display:none}
-/* Agente de IA em tela larga: só o selo e o título; o satélite ocupa a seção (o card da conversa fica no celular). */
+/* Agente de IA em tela larga: o selo, o título e, no pé esquerdo, a avaliação de quem contratou as três frentes; o
+   satélite ocupa a seção (a lista, o depoimento por habilidade e o card da conversa ficam no celular). */
 @media (min-width: 900px) and (min-height: 501px){
-  .s3 .caps,.s3 .proof,.s3 .also,.agt.p3{display:none}
+  .s3 .caps,.s3 .tb .proof,.s3 .also,.agt.p3{display:none}
 }
+
 
 /* ---------------------------------------------------------------- peças das estações (JourneyExtras.tsx) */
 @keyframes xIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -471,8 +461,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 /* Segurança: quantos ataques cada camada parou, na própria linha da camada (o céu fica livre para os meteoros) */
 .lay{grid-template-columns:28px minmax(0,1fr) auto}
 .lay .ld{grid-column:2 / 4}
-.lc{font-size:11.5px;color:rgba(255,255,255,0.55);font-variant-numeric:tabular-nums;white-space:nowrap}
-.lc b{color:#fff;font-weight:700}
 
 /* depoimentos: um por frente, acompanhando o item em foco */
 .proof{position:absolute;left:var(--mx);bottom:104px;z-index:2;margin:0;width:min(520px,calc(50% - var(--mx)))}
@@ -493,10 +481,10 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .tb .proof figcaption{margin-top:10px;gap:10px}
 .tb .proof .proof-av{width:32px;height:32px}
 .tb .proof .proof-who{font-size:13px}
-.proof[data-fit="0"],.proof[data-rim="0"]{visibility:hidden}
-/* Segurança e Começar: o depoimento vira uma faixa baixa e compacta, em tom de nota: retrato à esquerda, frase em corpo de
-   texto e assinatura numa linha só. Em Segurança a cena é dos meteoros, e ele não pode disputar com eles;
-   em Começar a lista de etapas já encosta na borda do planeta (onde corre a rota), então ele fica entre a borda e o "também fazemos". */
+.proof[data-fit="0"]{visibility:hidden}
+/* Segurança e Agente: o depoimento vira uma faixa baixa e compacta, em tom de nota: retrato à esquerda, frase em corpo de
+   texto e assinatura numa linha só. Em Segurança a cena é dos meteoros, e ele não pode disputar com eles; no Agente
+   ele fica no pé esquerdo, sob as asas do satélite. */
 .proof-lay,.proof-end{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:6px;align-items:center}
 .proof-lay::before,.proof-end::before{top:-30px;bottom:-26px}
 .proof-lay figcaption,.proof-end figcaption{display:contents}
@@ -505,14 +493,15 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .proof-lay .proof-who,.proof-end .proof-who{grid-column:2;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 12px;font-size:12.5px}
 /* Segurança: no pé esquerdo, sobre o planeta; o céu fica para os meteoros e a direita para o painel de camadas */
 .proof-lay{width:min(460px,calc(50% - var(--mx) - 24px))}
-.proof-end{bottom:106px;width:min(780px,calc(100% - 2 * var(--mx)))}
+/* Agente: no pé esquerdo, com a largura da coluna de texto (à direita ficam o satélite e o planeta) */
+.proof-end{bottom:96px;width:min(560px,calc(50% - var(--mx)))}
 
 @media (max-height: 820px){
 .proof blockquote{font-size:19px}
 .proof figcaption{margin-top:10px}
 .proof-lay{bottom:96px}
 }
-@media (max-height: 700px){.proof-lay{display:none}}
+@media (max-height: 700px){.proof-lay,.proof-end{display:none}}
 /* celular: a lista e os depoimentos não cabem junto do painel; vale a jornada enxuta */
 @media (max-width: 899px){
 .v2 .tylist,.proof{display:none}
@@ -529,13 +518,10 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .hdr{padding:10px var(--mx)}
 .brand img{height:24px}
 .nav .nl{display:none}
-.btn-p.sm{padding:8px 14px;font-size:13px;margin-left:0}
 .hcol{padding:60px 24px 14px}
 .hlogo{width:clamp(96px,26vh,140px);margin-bottom:10px}
 .hcol .h1{font-size:clamp(28px,8.6vh,40px)}
 .hcol .hp{font-size:14px;line-height:1.45;margin-top:8px;max-width:620px}
-.hcol .ctas{flex-direction:row;width:auto;max-width:none;margin-top:14px;gap:10px}
-.hcol .btn-p,.hcol .btn-s{min-height:44px;padding:0 20px;font-size:15px}
 .sec:not(.s0){display:block;padding:0}
 .tb{position:absolute;left:var(--mx);right:auto;top:66px;width:calc(44% - var(--mx))!important;gap:8px;margin:0}
 .badge{padding:3px 10px;font-size:10.5px}
@@ -549,7 +535,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .tk.on::before{display:none}
 .tk.on b,.tk.on .ct{color:#0b0f21}
 .panel{position:absolute;left:auto!important;right:var(--mx)!important;top:66px!important;bottom:auto!important;width:calc(56% - var(--mx) - 16px)!important;margin:0;padding:12px 14px}
-.v2 .tylist,.proof,.also,.satw,.copy,.rail,.pill,.stepsm{display:none}
+.v2 .tylist,.proof,.also,.satw,.copy,.rail,.pill{display:none}
 .p1 .seg,.p2 .last{display:flex}
 .seg{display:flex;flex-wrap:wrap;margin-bottom:8px;border-radius:14px}
 .ty{padding:5px 7px;font-size:11px;border-radius:10px}

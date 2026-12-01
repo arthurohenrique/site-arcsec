@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Poppins } from 'next/font/google';
+import { Caveat, Poppins } from 'next/font/google';
 import './globals.css';
 
 const poppins = Poppins({
@@ -9,13 +9,23 @@ const poppins = Poppins({
   variable: '--font-poppins',
 });
 
+// a handwriting face for the pen notes on the Começar checklist (canvas): not preloaded, the engine asks for it only
+// when the Cupola comes in, so it costs nothing on the first paint
+const caveat = Caveat({
+  subsets: ['latin'],
+  weight: ['600'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-hand',
+});
+
 export const metadata: Metadata = {
-  title: 'ARCSEC Tecnologia — Sites, segurança e IA',
+  title: 'ARCSEC Tecnologia — Sites, IA e segurança',
   description:
-    'A ARCSEC cria sites que performam, protege a sua operação e coloca agentes de IA para trabalhar pela sua empresa. Diagnóstico gratuito de 30 minutos.',
+    'A ARCSEC cria sites que performam, coloca agentes de IA para trabalhar pela sua empresa e protege a sua operação. Diagnóstico gratuito de 30 minutos.',
   openGraph: {
     title: 'ARCSEC Tecnologia',
-    description: 'Sites. Segurança. IA. Três frentes, uma equipe.',
+    description: 'Sites, IA e segurança com uma só equipe.',
     locale: 'pt_BR',
     type: 'website',
   },
@@ -34,7 +44,7 @@ const introScript = `try{var h=location.hash,s=['#site','#seguranca','#agente','
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={poppins.variable} suppressHydrationWarning>
+    <html lang="pt-BR" className={poppins.variable + ' ' + caveat.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
       </head>

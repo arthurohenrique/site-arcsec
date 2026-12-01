@@ -18,7 +18,9 @@ function stage(canvas, fov) {
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = new RoomEnvironment();
+  const envRT = pmrem.fromScene(room, 0.04);
+  scene.environment = envRT.texture;
   scene.environmentIntensity = 0.45;
   const sun = new THREE.DirectionalLight(0xfff3e0, 3.0);
   sun.position.set(-6, 6, 5);
@@ -46,9 +48,21 @@ function stage(canvas, fov) {
     unit(dist) {
       return (2 * Math.tan((camera.fov * Math.PI) / 360) * dist) / S.H;
     },
+    // everything on the GPU: geometries, materials, textures, the environment (renderer.dispose() alone leaves them)
     dispose() {
-      renderer.dispose();
+      scene.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach((m) => {
+          Object.values(m).forEach((v) => { if (v && v.isTexture) v.dispose(); });
+          m.dispose();
+        });
+      });
+      envRT.dispose();
+      room.dispose();
       pmrem.dispose();
+      renderer.dispose();
+      // (the context itself is not forced lost: a remount on this same canvas, as React Fast Refresh does, reuses it;
+      // once the canvas leaves the page the browser reclaims it)
     }
   };
   return S;
@@ -85,7 +99,9 @@ function roundRectGeo(w, h, r) {
 // below it on a short line, the parachute, a longer line and the balloon above it.
 // The proportions are a liberty (a real one is ~40 phones tall). The wind aloft carries the balloon back and to the
 // right of its payload, so balloon, parachute and phone read apart and the balloon stays whole under the menu.
-const B = { fov: 50, lean: 1.0, side: -0.5, lh: 0.42, lb: 1.1, R: 1.0 };
+// ps: the phone's size in the rig (it is the thing to read: drawn large against the balloon); the units above stay
+// those of a phone 1 tall.
+const B = { fov: 50, lean: 0.95, side: -0.55, lh: 0.42, lb: 0.45, R: 0.78, ps: 1.8 };
 
 export async function createBalloon(canvas, phoneCanvas) {
   const S = stage(canvas, B.fov);
@@ -97,63 +113,163 @@ export async function createBalloon(canvas, phoneCanvas) {
   base.add(up, hang);
   const cordMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b4, roughness: 0.8 });
 
-  // ---- the phone: a dark titanium body, the live screen, the glass, a clamp at the top
+  // ---- the phone, built as a flagship is: a titanium band with rounded corners and eased edges (the contour), the
+  // front all glass (a thin black border round the live screen, the glass over it), the back in frosted glass with
+  // the camera plateau (three lenses in steel rings, the flash); keys on the sides, antenna breaks in the band, the
+  // port and speaker holes at the foot. A mount holds it by the top: two rubber-lined jaws on a block, a knurled knob,
+  // and the eyelet the line is tied to.
   const phone = new THREE.Group();
-  phone.position.y = -B.lh - 0.06 - 0.5;
+  phone.scale.setScalar(B.ps);
+  phone.position.y = -B.lh - (0.06 + 0.5) * B.ps;
   hang.add(phone);
-  const metal = new THREE.MeshStandardMaterial({ color: 0x3a3c40, metalness: 0.85, roughness: 0.32 });
-  phone.add(new THREE.Mesh(new RoundedBoxGeometry(0.49, 1.0, 0.055, 5, 0.07), metal));
+  const PW = 0.49, PH = 1.0, PD = 0.056, PR = 0.078, BV = 0.013;
+  const rrShape = (w, h, r) => {
+    const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y);
+    s.lineTo(x + w - r, y);
+    s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+    s.lineTo(x + w, y + h - r);
+    s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+    s.lineTo(x + r, y + h);
+    s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+    s.lineTo(x, y + r);
+    s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
+    return s;
+  };
+  const titanium = new THREE.MeshPhysicalMaterial({ color: 0x7d7f84, metalness: 1, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.2 });
+  const bandG = new THREE.ExtrudeGeometry(rrShape(PW - 2 * BV, PH - 2 * BV, PR - BV), { depth: PD - 2 * BV, bevelEnabled: true, bevelThickness: BV, bevelSize: BV, bevelSegments: 6, curveSegments: 20 });
+  bandG.translate(0, 0, -(PD - 2 * BV) / 2);
+  phone.add(new THREE.Mesh(bandG, titanium));
   const tex = new THREE.CanvasTexture(phoneCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const sw = 0.458, sh = sw * (844 / 390);
-  const bezel = new THREE.Mesh(roundRectGeo(0.476, 0.985, 0.062), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.2 }));
-  bezel.position.z = 0.0281;
-  phone.add(bezel);
-  const screen = new THREE.Mesh(roundRectGeo(sw, sh, 0.05), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  screen.position.z = 0.0284;
+  tex.anisotropy = 8;
+  // the screen keeps the page's 390 x 844; the black border round it is thin and even
+  const sh = PH - 0.032, sw = sh * (390 / 844);
+  const front = new THREE.Mesh(roundRectGeo(PW - 0.008, PH - 0.008, PR - 0.004), new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.18 }));
+  front.position.z = PD / 2 + 0.0004;
+  phone.add(front);
+  const screen = new THREE.Mesh(roundRectGeo(sw, sh, PR - 0.014), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  screen.position.z = PD / 2 + 0.0008;
   phone.add(screen);
-  const glass = new THREE.Mesh(roundRectGeo(0.476, 0.985, 0.062), new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 1, roughness: 0.06, transparent: true, opacity: 0.16 }));
-  glass.position.z = 0.0288;
+  const glass = new THREE.Mesh(roundRectGeo(PW - 0.008, PH - 0.008, PR - 0.004), new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.14, envMapIntensity: 1.5 }));
+  glass.position.z = PD / 2 + 0.0013;
   phone.add(glass);
-  const lens = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.2, 0.02, 3, 0.04), metal);
-  lens.position.set(-0.11, 0.36, -0.035);
-  phone.add(lens);
-  // side keys: volume on the left, power on the right
-  [[-1, 0.22, 0.09], [-1, 0.1, 0.09], [1, 0.16, 0.14]].forEach((k) => {
-    const key = new THREE.Mesh(new RoundedBoxGeometry(0.014, k[2], 0.022, 2, 0.006), metal);
-    key.position.set(k[0] * 0.249, k[1], 0);
+  const back = new THREE.Mesh(roundRectGeo(PW - 0.008, PH - 0.008, PR - 0.004), new THREE.MeshPhysicalMaterial({ color: 0x3b3d42, roughness: 0.55, metalness: 0.15, clearcoat: 0.5, clearcoatRoughness: 0.45 }));
+  back.rotation.y = Math.PI;
+  back.position.z = -PD / 2 - 0.0004;
+  phone.add(back);
+  // the camera plateau (top left, seen from the back) and its lenses
+  const plat = new THREE.Mesh(new THREE.ExtrudeGeometry(rrShape(0.2, 0.2, 0.05), { depth: 0.006, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 12 }), new THREE.MeshPhysicalMaterial({ color: 0x45474c, roughness: 0.25, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  plat.rotation.y = Math.PI;
+  plat.position.set(0.122, 0.375, -PD / 2 - 0.0004);
+  phone.add(plat);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9a9da3, metalness: 1, roughness: 0.22 });
+  const lensGlass = new THREE.MeshPhysicalMaterial({ color: 0x07080c, metalness: 0.2, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 });
+  [[0.165, 0.418], [0.165, 0.332], [0.079, 0.375]].forEach((q) => {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.016, 32), steel);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(q[0], q[1], -PD / 2 - 0.016);
+    phone.add(ring);
+    const lg = new THREE.Mesh(new THREE.CircleGeometry(0.028, 32), lensGlass);
+    lg.rotation.y = Math.PI;
+    lg.position.set(q[0], q[1], -PD / 2 - 0.0242);
+    phone.add(lg);
+  });
+  const flash = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshStandardMaterial({ color: 0xe8e2cf, roughness: 0.4, emissive: 0x1a1812 }));
+  flash.rotation.y = Math.PI;
+  flash.position.set(0.079, 0.442, -PD / 2 - 0.0128);
+  phone.add(flash);
+  // keys: action and volume on the left, power on the right, a little proud of the band
+  [[-1, 0.31, 0.045], [-1, 0.22, 0.085], [-1, 0.115, 0.085], [1, 0.17, 0.13]].forEach((k) => {
+    const key = new THREE.Mesh(new RoundedBoxGeometry(0.012, k[2], 0.02, 3, 0.0045), titanium);
+    key.position.set(k[0] * (PW / 2 + 0.002), k[1], 0);
     phone.add(key);
   });
-  const clampMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.55 });
-  const clamp = new THREE.Mesh(new RoundedBoxGeometry(0.16, 0.09, 0.09, 2, 0.02), clampMat);
-  clamp.position.y = 0.52;
-  phone.add(clamp);
-  hang.add(cord(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -B.lh - 0.02, 0), 0.0028, cordMat));
+  // antenna breaks: thin dark bands across the band, near the corners
+  const brk = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.6 });
+  [[-1, 0.43], [1, 0.43], [-1, -0.43], [1, -0.43]].forEach((q) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, PD - 2 * BV), brk);
+    b.position.set(q[0] * (PW / 2 - 0.0015), q[1], 0);
+    phone.add(b);
+  });
+  // the foot: the port and the speaker and microphone holes
+  const holeM = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 });
+  const port = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.008, 0.016, 3, 0.0035), holeM);
+  port.position.set(0, -PH / 2 + 0.002, 0);
+  phone.add(port);
+  const holeG = new THREE.CylinderGeometry(0.0038, 0.0038, 0.006, 10);
+  [-0.17, -0.15, -0.13, -0.11, 0.11, 0.13, 0.15, 0.17].forEach((x) => {
+    const h = new THREE.Mesh(holeG, holeM);
+    h.position.set(x, -PH / 2 + 0.001, 0);
+    phone.add(h);
+  });
+  // the mount
+  const mountM = new THREE.MeshStandardMaterial({ color: 0x1b1c20, roughness: 0.5, metalness: 0.3 });
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.95 });
+  const blk = new THREE.Mesh(new RoundedBoxGeometry(0.19, 0.034, PD + 0.034, 3, 0.008), mountM);
+  blk.position.y = PH / 2 + 0.017;
+  phone.add(blk);
+  [-1, 1].forEach((sd) => {
+    const jaw = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.085, 0.009, 3, 0.0035), mountM);
+    jaw.position.set(0, PH / 2 - 0.022, sd * (PD / 2 + 0.0105));
+    phone.add(jaw);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.06, 0.003), rubber);
+    pad.position.set(0, PH / 2 - 0.028, sd * (PD / 2 + 0.0035));
+    phone.add(pad);
+  });
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.02, 18), mountM);
+  knob.rotation.x = Math.PI / 2;
+  knob.position.set(0.06, PH / 2 + 0.017, PD / 2 + 0.027);
+  phone.add(knob);
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0045, 8, 24), steel);
+  eye.position.set(0, PH / 2 + 0.052, 0);
+  phone.add(eye);
+  hang.add(cord(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -B.lh - 0.01, 0), 0.0028, cordMat));
+  // the swivel where the lines meet: the phone turns on it without twisting the line
+  const swivel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.045, 12), new THREE.MeshStandardMaterial({ color: 0x8f9298, metalness: 1, roughness: 0.3 }));
+  swivel.position.y = -0.03;
+  hang.add(swivel);
 
-  // ---- the parachute (folded open, as it rides up) and its shroud lines to the pivot
-  const rimY = 0.42, rimR = 0.25, apexY = 0.58;
+  // ---- the parachute (open, as it rides up): gores of nylon with sewn seams, each bulging a little, the vent at the
+  // apex, the hem at the skirt, and the shroud lines down to the ring at the pivot
+  const rimY = 0.42, rimR = 0.25, apexY = 0.58, ventR = 0.035;
   const prof = [];
-  for (let i = 0; i <= 12; i++) {
-    const a = (i / 12) * (Math.PI / 2);
-    prof.push(new THREE.Vector2(rimR * Math.cos(a) * (1 - 0.06 * Math.sin(a * 2)), rimY + (apexY - rimY) * Math.sin(a)));
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * (Math.PI / 2);
+    const r = rimR * Math.cos(a) * (1 - 0.06 * Math.sin(a * 2));
+    prof.push(new THREE.Vector2(Math.max(ventR, r), rimY + (apexY - rimY) * Math.sin(a)));
   }
-  const canG = new THREE.LatheGeometry(prof, 16);
+  const GORES = 12;
+  const canG = new THREE.LatheGeometry(prof, GORES * 6);
   const cols = [];
   const pos = canG.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    const ang = Math.atan2(pos.getZ(i), pos.getX(i));
-    const k = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 8) % 2;
-    const c = k ? 0.93 : 0.8;
+    const x = pos.getX(i), z = pos.getZ(i);
+    const ang = Math.atan2(z, x), g = (((ang + Math.PI) / (Math.PI * 2)) * GORES) % 1;
+    // lighter in the middle of a gore, darker at the seam
+    const seam = Math.abs(g - 0.5) > 0.42 ? 0.78 : 1;
+    const c = (0.86 + 0.08 * Math.sin(g * Math.PI)) * seam;
     cols.push(c, c * 0.985, c * 0.96);
+    const k = 1 + 0.035 * Math.sin(g * Math.PI);
+    pos.setXYZ(i, x * k, pos.getY(i), z * k);
   }
   canG.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  const canopy = new THREE.Mesh(canG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }));
+  canG.computeVertexNormals();
+  const canopy = new THREE.Mesh(canG, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
   up.add(canopy);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    up.add(cord(new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.cos(a) * rimR, rimY, Math.sin(a) * rimR), 0.0018, cordMat));
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(rimR * 1.01, 0.006, 6, 72), new THREE.MeshStandardMaterial({ color: 0xbdb6a8, roughness: 0.8 }));
+  hem.rotation.x = Math.PI / 2;
+  hem.position.y = rimY;
+  canopy.add(hem);
+  for (let i = 0; i < GORES; i++) {
+    const a = (i / GORES) * Math.PI * 2;
+    up.add(cord(new THREE.Vector3(0, 0.012, 0), new THREE.Vector3(Math.cos(a) * rimR, rimY, Math.sin(a) * rimR), 0.0015, cordMat));
   }
+  const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.004, 8, 20), new THREE.MeshStandardMaterial({ color: 0x8f9298, metalness: 1, roughness: 0.3 }));
+  ringM.rotation.x = Math.PI / 2;
+  ringM.position.y = 0.012;
+  up.add(ringM);
+
   // ---- the line to the balloon and the balloon: milky latex, stretched thin at altitude
   const neckY = apexY + B.lb;
   up.add(cord(new THREE.Vector3(0, apexY, 0), new THREE.Vector3(0, neckY, 0), 0.0045, cordMat));
@@ -164,7 +280,7 @@ export async function createBalloon(canvas, phoneCanvas) {
   // and it glows with the sunlight coming through from above
   const latex = new THREE.MeshPhysicalMaterial({
     color: 0xf7f4ee, roughness: 0.38, metalness: 0, transparent: true, depthWrite: false,
-    sheen: 0.7, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.3, clearcoatRoughness: 0.3,
+    sheen: 0.7, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xffffff), clearcoat: 0.6, clearcoatRoughness: 0.14,
     emissive: new THREE.Color(0x6f6a60)
   });
   // Latex details, in the balloon's own space (vB, in radii): the film is uneven (soft blotches), and near the neck,
@@ -185,10 +301,15 @@ export async function createBalloon(canvas, phoneCanvas) {
           'float blot = nB(vB * 3.1) * 0.6 + nB(vB * 7.3) * 0.4;\n' +
           'float neck = 1.0 - smoothstep(-1.15, -0.55, vB.y);\n' +
           'float fold = neck * (0.5 + 0.5 * sin(atan(vB.z, vB.x) * 34.0 + blot * 3.0));\n' +
-          'diffuseColor.a = mix(0.46, 0.97, pow(fr, 1.3)) + (blot - 0.5) * 0.12 + neck * 0.3;\n' +
+          // (fr can come out a hair below 0 in float: pow with a negative base is undefined in GLSL)
+          'diffuseColor.a = mix(0.46, 0.97, pow(max(fr, 0.0), 1.3)) + (blot - 0.5) * 0.12 + neck * 0.3;\n' +
           'diffuseColor.a = clamp(diffuseColor.a, 0.0, 1.0);\n' +
           'outgoingLight *= 1.0 - fold * 0.22 - (blot - 0.5) * 0.06;\n' +
           'outgoingLight += vec3(1.0, 0.97, 0.92) * 0.22 * (1.0 - fr) * (1.0 - neck);\n' +
+          // (seen edge-on the film is thicker: a faint amber, as stretched latex is; the cap at the top, stretched
+          // most, is the clearest part)
+          'outgoingLight *= mix(vec3(1.0), vec3(1.0, 0.93, 0.82), pow(max(fr, 0.0), 2.0) * 0.5);\n' +
+          'diffuseColor.a *= 1.0 - smoothstep(0.55, 1.0, vB.y) * 0.18;\n' +
           '#include <opaque_fragment>'
       );
   };
@@ -255,7 +376,7 @@ export async function createBalloon(canvas, phoneCanvas) {
       dir.copy(rest).add(bal.p).sub(piv.p).normalize();
       up.quaternion.setFromUnitVectors(Y, dir);
       // the phone: a pendulum under the pivot, thrown the other way when the pivot accelerates
-      const K = 3.4, C = 2 * Math.sqrt(K) * 0.1, L = B.lh + 0.56;
+      const L = B.lh + 0.56 * B.ps, K = 3.4 * (0.98 / L), C = 2 * Math.sqrt(K) * 0.1;
       sw2.vz += (-K * sw2.z - C * sw2.vz - piv.a.x / L + wander(t + 11, 0.47, 0.83, 1.7) * 0.06) * dt;
       sw2.vx += (-K * sw2.x - C * sw2.vx + piv.a.z / L + wander(t + 17, 0.39, 0.77, 1.5) * 0.03 + input.kick * 0.4) * dt;
       sw2.x += sw2.vx * dt;
@@ -280,11 +401,11 @@ export async function createBalloon(canvas, phoneCanvas) {
       const f = Math.sin(t * 5.1) * 0.05 + Math.sin(t * 8.3 + 1.3) * 0.025 + Math.sin(t * 13.1 + 0.4) * 0.012;
       canopy.scale.set(1 + f, 1 - f * 0.8, 1 + f * 0.7);
       canopy.rotation.set(Math.sin(t * 3.7) * 0.04, Math.sin(t * 0.6) * 0.3, Math.sin(t * 4.3 + 1) * 0.04);
-      // place it: the phone (1 unit) is pxH tall on screen with its pivot at rest over (ax, ay); the chain moves
+      // place it: the phone (B.ps units) is pxH tall on screen, its centre at rest over (ax, ay); the chain moves
       // around that
-      const dist = 1 / S.unit(1) / pxH;
+      const dist = 1 / S.unit(1) / (pxH / B.ps);
       const p = S.at(ax, ay, dist);
-      base.position.set(p.x + piv.p.x, p.y + 0.56 + B.lh + piv.p.y, p.z + piv.p.z);
+      base.position.set(p.x + piv.p.x, p.y + 0.56 * B.ps + B.lh + piv.p.y, p.z + piv.p.z);
       if (input.scr) tex.needsUpdate = true;
       S.renderer.render(scene, S.camera);
       return null;

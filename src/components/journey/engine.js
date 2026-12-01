@@ -8,6 +8,7 @@ import { STAGE_SPR, STAGE_INST } from './tables';
 import { drawBolide } from './bolide';
 import { crtLine, drawCRT } from './crt';
 import { drawScreen, SITES, TOUR } from './screen';
+import { drawChecklist, drawPatch } from './checklist';
 
 export class JourneyEngine {
   constructor(onRender) {
@@ -29,13 +30,20 @@ export class JourneyEngine {
     }
   })();
   state = { vw: 1440, vh: 900, live: false, settled: false, intro: this.introOn };
-  // One trip, five stations. Each station is a camera pose (L: tilt toward the cloud sea, aU: ascent, n: night),
-  // the altitude shown in the HUD and how long the page holds on it (in viewport heights).
+  // One trip, five stations. Each station keeps its identity (0 hero, 1 Site, 2 Segurança, 3 Agente de IA,
+  // 4 Começar: the sections s0..s4, vis[], data-go, data-sec, the address's hash and the panels all use it), and the
+  // trip visits them in ORD: position p shows station ORD[p]; POS is the inverse. The timeline, the camera poses (ST)
+  // and the rail are by position. Each station stays at its own altitude: the camera climbs to orbit for the agent,
+  // comes down into the atmosphere with the fireball, and climbs back to the station for Começar.
+  ORD = [0, 1, 3, 2, 4];
+  POS = [0, 1, 3, 2, 4];
+  // By position: a camera pose (L: tilt toward the cloud sea, aU: ascent, n: night), the altitude shown in the HUD
+  // and how long the page holds on it (in viewport heights).
   ST = [
     { L: 0, aU: 0, n: 0, alt: 11, ph: 'Nuvem', rail: 0, pill: 'Site', hold: 0.55 },
     { L: 1, aU: 0, n: 0, alt: 11, ph: 'Nuvem', rail: 0, pill: 'Site', hold: 0.75 },
-    { L: 1, aU: 0.55, n: 0, alt: 100, ph: 'Atmosfera', rail: 1, pill: 'Segurança', hold: 0.75 },
-    { L: 1, aU: 1, n: 0, alt: 400, ph: 'Órbita', rail: 2, pill: 'IA', hold: 0.75 },
+    { L: 1, aU: 1, n: 0, alt: 400, ph: 'Órbita', rail: 1, pill: 'IA', hold: 0.75 },
+    { L: 1, aU: 0.55, n: 0, alt: 100, ph: 'Atmosfera', rail: 2, pill: 'Segurança', hold: 0.75 },
     { L: 1, aU: 1, n: 0.74, alt: 400, ph: 'Noite', rail: 3, pill: 'Começar', hold: 0.8 }
   ];
   TR = 1.0;
@@ -78,6 +86,9 @@ export class JourneyEngine {
   yo = 0;
   yPrev = null;
   jumpPx = 64;
+  // the camera's smoothing behind the scroll (s); see tick
+  CAM_TAU = 0.09;
+  anim = false;
   // Snap after the scroll really ended (momentum included) when the browser has `scrollend`; else a quiet timer.
   hasEnd = typeof window !== 'undefined' && 'onscrollend' in window;
   glide = false; // a smooth scroll started by the engine (snap, menu) is running
@@ -115,7 +126,6 @@ export class JourneyEngine {
   spT = 0;
   spE = 0;
   spEv = null;
-  spX = 0;
   prj = null;
   // how a project goes, and what happens to the visitor's own items at each step
   STP = [
@@ -243,7 +253,6 @@ export class JourneyEngine {
     Array.from(el.querySelectorAll('[data-g]')).forEach((g) => {
       const o = { g: g };
       Array.from(g.querySelectorAll('[data-p]')).forEach((c) => { o[c.getAttribute('data-p')] = c; });
-      o.mk = Array.from(g.querySelectorAll('[data-mk]'));
       P[g.getAttribute('data-g')] = o;
     });
     this.ovP = P;
@@ -260,11 +269,34 @@ export class JourneyEngine {
   satRef = (el) => { this.sat1 = el; };
   crtRef = (el) => { this.crtCv = el; };
   satGlRef = (el) => { this.satGl = el; };
-  sat2Ref = (el) => { this.sat2 = el; };
+  // Começar: the four steps are the phases of an orbital sunrise, computed in the stage's shader (night with the
+  // airglow, first light, the orange band, the sun up). `dawn` is its phase (0 night .. 1 the sun is up), eased
+  // toward the step in focus; going from the last step back to the first, the sun sets again.
+  dawn = 0;
+  DAWN = [0, 0.42, 0.74, 1];
   siteWRef = (el) => { this.siteW = el; };
+  // Começar prototype: inside the ISS Cupola (cupola3d.js) with the flight checklist and the mission patch
+  // (checklist.js); `?comecar=atual` keeps the project card over the sunrise
+  comecarV = (() => {
+    try {
+      return /[?&]comecar=atual(?:&|$)/.test(window.location.search) ? 'atual' : 'cupula';
+    } catch (e) {
+      return 'cupula';
+    }
+  })();
+  cupWRef = (el) => { this.cupW = el; };
+  cupGlRef = (el) => { this.cupGl = el; };
   siteGlRef = (el) => { this.siteGl = el; };
-  scrRef = (el) => { this.scrCv = el; };
-  sat3Ref = (el) => { this.sat3 = el; };
+  // the card's screen: its size is watched, not read every frame (a read after the frame's style writes forces layout)
+  scrRef = (el) => {
+    this.scrCv = el;
+    if (this.scrRO) this.scrRO.disconnect();
+    this.scrRO = null;
+    if (el && typeof ResizeObserver === 'function') {
+      this.scrRO = new ResizeObserver(() => { this.scrWH = [el.clientWidth, el.clientHeight]; });
+      this.scrRO.observe(el);
+    }
+  };
   railRef = (el) => { this.railEl = el; };
   pillRef = (el) => { this.pillEl = el; };
   heroLogoRef = (el) => { this.heroLogoEl = el; };
@@ -279,9 +311,9 @@ export class JourneyEngine {
   // scroll moved nothing. Now the holds are shorter (HOLD) and never dead: within a hold the camera keeps creeping
   // toward the next station (DRIFT of the way), and each passage starts and ends at that same speed (see pose).
   // To calibrate by feel: ?hold= (screens, every station), ?drift= (fraction of a passage), ?tr= (screens per passage).
-  HOLD = [0.3, 0.4, 0.4, 0.4, 0.3];
+  HOLD = [0.3, 0.45, 0.45, 0.45, 0.35];
   DRIFT = 0.06;
-  PASS = 1.6; // screens of scroll per passage (TR, 1.0, stays for ?legacy)
+  PASS = 1.7; // screens of scroll per passage (TR, 1.0, stays for ?legacy)
   rhythm = (() => {
     const R = {};
     try {
@@ -365,7 +397,8 @@ export class JourneyEngine {
       drift: this.layers ? 240 * p : 0,
       tilt: 0.012 * this.cam * a,
       E: 1 - sm(cl((n - 0.55) / 0.45)),
-      T: -0.5 * vw + 2.0 * vw * sm(cl(n / 0.8)),
+      // (Começar's sunrise brings the terminator back in from the right as the dawn comes)
+      T: -0.5 * vw + 2.0 * vw * sm(cl(n / 0.8)) - this.dawn * 0.8 * vw * sm(cl((n - 0.55) / 0.19)),
       w: 0.45 * vw,
       stars: sm(cl((a - 0.15) / 0.55)) * (1 - sm(cl((n - 0.9) / 0.1))),
       moon: 0,
@@ -407,24 +440,6 @@ export class JourneyEngine {
     el.style.left = Math.round(left) + 'px';
     el.style.top = top == null ? 'auto' : Math.round(top) + 'px';
     el.style.bottom = bottom == null ? 'auto' : Math.round(bottom) + 'px';
-  }
-  // Começar: the testimonial sits between the planet's rim and the "também fazemos" strip. The rim and the step labels
-  // under it are drawn in the fx canvas (drawEnd), so only the engine knows where they are: when the quote would touch
-  // them, it steps out (data-rim, which React leaves alone) instead of covering the route. The label of any step can be
-  // in focus, so all four count, and the quote does not blink as the steps advance.
-  fitEndProof(G, W) {
-    const q = this.endQ;
-    if (!q) return;
-    let floor = Math.max(this.limbY(G, q.l), this.limbY(G, q.r)) + 10;
-    [0.2, 0.4, 0.6, 0.8].forEach((f) => {
-      const x = W * f;
-      if (x + 100 > q.l && x - 100 < q.r) floor = Math.max(floor, this.limbY(G, x) + 33 + 8);
-    });
-    const off = floor > q.t ? '0' : '';
-    if (q.el.dataset.rim !== off) {
-      if (off) q.el.dataset.rim = off;
-      else delete q.el.dataset.rim;
-    }
   }
   unplace(el) {
     if (!el || el._pk === 'm') return;
@@ -479,11 +494,12 @@ export class JourneyEngine {
   updateScene(P, G, dt) {
     const S = P.S, W = G.vw, H = G.vh;
     const cl = (v) => Math.max(0, Math.min(1, v)), sm = (t) => t * t * (3 - 2 * t);
-    const vis = [0, 0, 0, 0, 0];
-    if (S.hold) vis[S.i] = 1;
+    // (S is by position; vis is by station)
+    const vis = [0, 0, 0, 0, 0], O = this.ORD;
+    if (S.hold) vis[O[S.i]] = 1;
     else {
-      vis[S.i] = 1 - sm(cl(S.t / 0.35));
-      vis[S.j] = sm(cl((S.t - 0.65) / 0.35));
+      vis[O[S.i]] = 1 - sm(cl(S.t / 0.35));
+      vis[O[S.j]] = sm(cl((S.t - 0.65) / 0.35));
     }
     const secs = [this.s0, this.s1, this.s2, this.s3, this.s4];
     const wi = this.warmStep(vis);
@@ -492,7 +508,7 @@ export class JourneyEngine {
       if (!el) continue;
       // the station being warmed up shows at 0.4% (under one step of 8-bit colour): drawn, never seen
       const v = i === wi && vis[i] === 0 ? 0.004 : vis[i];
-      const dy = this.reduce ? 0 : (i === S.i && !S.hold ? -1 : 1) * (1 - v) * 26;
+      const dy = this.reduce ? 0 : (this.POS[i] === S.i && !S.hold ? -1 : 1) * (1 - v) * 26;
       const key = v.toFixed(3) + '|' + dy.toFixed(1);
       if (el._vk === key) continue;
       el._vk = key;
@@ -524,18 +540,19 @@ export class JourneyEngine {
         const pw = (this.p2 && this.p2.offsetWidth) || 400, ph = (this.p2 && this.p2.offsetHeight) || 260;
         const left = Math.max(tbR[2] + 16, Math.min(nx - 312, W - pw - gut));
         const lx = Math.max(left + 16, Math.min(left + pw - 16, nx - 40));
-        const top = Math.max((this.hdrH || 64) + 10, Math.min(this.limbY(G, nx) + 34, H - ph - 24));
+        // never over the "também nesta camada" strip when they share columns (1024 px: it runs under the panel)
+        const al = this.alsoR && this.alsoR[2], floor = al && al.r > left && al.l < left + pw ? al.t - 12 : H - 24;
+        const top = Math.max((this.hdrH || 64) + 10, Math.min(this.limbY(G, nx) + 34, floor - ph));
         this.place(this.p2, left, top, null);
         this.leader(ov['2'], nx, ny, lx, top);
       }
       // 3 · Agente de IA: the agent is a satellite between the text and the panel, its systems ride nearby orbits
       if (vis[3] > 0.001 && G.Rc > 0) this.placeAgent(G, W, H, short, tbR, ov);
-      // 4 · Começar: the project panel on the right; the steps light up the planet's rim (drawn in the fx canvas)
+      // 4 · Começar: the project panel on the right, above the planet's rim (inside the Cupola it steps aside)
       if (vis[4] > 0.001) {
         const p = this.p4, pw = (p && p.offsetWidth) || 384, ph = (p && p.offsetHeight) || 330;
         const pl = Math.max((tbR[4] || 0) + 24, W - pw - gut);
         this.place(p, pl, Math.max((this.hdrH || 64) + 10, Math.min(H * 0.22, this.limbY(G, pl) - 24 - ph)), null);
-        this.fitEndProof(G, W);
       }
     } else {
       this.unplace(this.p1);
@@ -549,7 +566,7 @@ export class JourneyEngine {
     // (the agent's screen sits on the satellite itself and the site's on the balloon's phone: no leader for them)
     for (let i = 1; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 && !(i === 1 && this.siteGone) ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
     // HUD
-    const k = S.hold ? S.i : S.t < 0.5 ? S.i : S.j;
+    const k = O[S.hold ? S.i : S.t < 0.5 ? S.i : S.j];
     if (k !== this.k) {
       this.k = k;
       this.onStation(k);
@@ -563,22 +580,29 @@ export class JourneyEngine {
       if (a2) a2.textContent = alt;
     }
     this.vis = vis;
-    // the security station tours its layers until the visitor picks one
-    if (vis[2] > 0.95 && this.layPicked < 0 && !this.state.intro) {
+    // the security station tours its layers until the visitor picks one (not with reduced motion: nothing changes
+    // by itself then)
+    if (vis[2] > 0.95 && this.layPicked < 0 && !this.state.intro && !this.reduce) {
       this.layT += dt;
       if (this.layT > 4.2) this.setLayer((this.lay + 1) % 3, false);
     }
-    // the site station tours the kinds of site by itself until the visitor picks one
-    if (vis[1] > 0.95 && this.tyPicked < 0 && !this.state.intro) {
+    // the site station tours the kinds of site by itself until the visitor picks one, on the live screen's own clock:
+    // the next kind comes when a whole loop (load, scroll, tap, answer) has played (screen.js sets scrDone); the
+    // timer is only a safety net for when no screen is drawn
+    if (vis[1] > 0.95 && this.tyPicked < 0 && !this.state.intro && !this.reduce) {
       this.tyT += dt;
-      // the live screen needs a whole loop (load, scroll, tap, answer) before moving on
-      if (this.tyT > TOUR) this.setType((this.ty + 1) % this.TY.length, false);
+      if (this.scrDone || this.tyT > TOUR * 2) this.setType((this.ty + 1) % this.TY.length, false);
     }
     // the agent station plays one conversation at a time
     this.runTask(dt, vis[3]);
     this.runStep(dt, vis[4]);
+    // the sunrise follows the step in focus (and sets again when the cycle starts over)
+    if (vis[4] > 0) {
+      const tg = this.DAWN[this.sp || 0];
+      this.dawn = this.reduce ? tg : this.dawn + (tg - this.dawn) * Math.min(1, dt * 0.85);
+    }
     // where the visitor lingers is remembered, silently: it only picks the topic of the agent and of the closing invitation
-    if (S.hold && !this.state.intro && S.i >= 1 && S.i <= 3) this.dwell[S.i] += dt;
+    if (S.hold && !this.state.intro && S.i >= 1 && S.i <= 3) this.dwell[O[S.i]] += dt;
   }
   layGeo(G) {
     const d = G.vh < 700 ? [40, 24, 11] : [80, 48, 22];
@@ -615,9 +639,14 @@ export class JourneyEngine {
     const cv = this.fxEl, ctx = this.fxCtx;
     if (!cv || !ctx || !G) return;
     this.siteFrame(G, dt);
+    this.cupFrame(G, dt);
+    // the satellite's 3D is loaded while the visitor is at the station before it, so it does not swap in on screen
+    const vp = this.vis || [0, 0, 0, 0, 0];
+    if (vp[this.ORD[this.POS[3] - 1]] > 0.3 && this.isWide(G.vw, G.vh) && !this.legacy) this.sat3DLoad();
     this.satFrame(G, dt);
     const vis = this.vis || [0, 0, 0, 0, 0];
-    const v2 = G.Rc > 0 ? vis[2] : 0, v3 = G.Rc > 0 && this.ag ? vis[3] : 0, v4 = G.Rc > 0 && this.isWide(G.vw, G.vh) ? vis[4] : 0;
+    // (Começar draws nothing here: its sunrise is in the stage's shader)
+    const v2 = G.Rc > 0 ? vis[2] : 0, v3 = G.Rc > 0 && this.ag ? vis[3] : 0;
     if (v2 < 0.01 && this.secOn) {
       this.secOn = false;
       this.bo = null;
@@ -627,7 +656,7 @@ export class JourneyEngine {
       this.bm = null;
       this.rp = [];
     }
-    if (v2 < 0.01 && v3 < 0.01 && v4 < 0.01) {
+    if (v2 < 0.01 && v3 < 0.01) {
       if (this.fxOn) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height);
@@ -652,7 +681,6 @@ export class JourneyEngine {
       this.agOn = true;
       // (the satellite and its CRT are drawn by satFrame, also while the camera arrives at it and passes it)
     }
-    if (v4 >= 0.01) this.drawEnd(ctx, G, v4, dt);
     ctx.globalAlpha = 1;
   }
   // Segurança: one threat at a time as a real fireball, stopped at the altitude of the layer in focus (bolide.js).
@@ -668,10 +696,15 @@ export class JourneyEngine {
     const w = Math.min(W * 0.95, (H * 1.05) / 0.624);
     return { w: w, h: w * 0.624 };
   }
-  // Agent station on wide screens: no panel; the satellite (satFrame) carries the agent's output on its CRT.
+  // Where the satellite sits and how big: low on the right, turned three-quarters, its panel (the agent's output)
+  // under the heading's line. glY is the 3D anchor (the body's centre), px the 3D satellite's span in px.
+  satPlace(W, H) {
+    const b = this.satSize(W, H), ay = Math.max(H * 0.7, (this.h2B || 0) + b.h * 0.3);
+    return { satW: b.w, satH: b.h, ax: W * 0.68, ay: ay, glY: ay - H * 0.14, px: b.w * 1.45 };
+  }
+  // Agent station on wide screens: no card; the satellite (satFrame) and, per prototype, its panel or a console.
   placeAgent(G, W, H, short, tbR, ov) {
-    const { w: satW, h: satH } = this.satSize(W, H);
-    const ax = W * 0.68, ay = Math.max(H * 0.7, (this.h2B || 0) + satH * 0.3);
+    const { satH: satH, ax: ax, ay: ay } = this.satPlace(W, H);
     this.ag = { a: { x: ax, y: ay }, d: { x: ax, y: ay + satH * 0.45 }, sc: 1.5, fd: short ? 24 : 46, ld: short ? 19 : 23 };
   }
   // The satellite (Sentinel-6, a NASA/JPL render; see .sat3d) is not part of a section, so it does not fade with them: it is
@@ -687,7 +720,7 @@ export class JourneyEngine {
     let on = this.isWide(W, H) && G.Rc > 0 && T.hs.length > 4;
     let s = 0;
     if (on) {
-      const ys = this.ys, a0 = T.he[2], a1 = T.hs[3], b0 = T.he[3], b1 = T.hs[4];
+      const q = this.POS[3], ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q], b0 = T.he[q], b1 = T.hs[q + 1];
       if (ys < a1) s = -Math.min(1, (a1 - ys) / Math.max(1, a1 - a0));
       else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
       if (s <= -1 || s >= 1) on = false;
@@ -696,16 +729,18 @@ export class JourneyEngine {
     if (!on) {
       if (el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
       this.satOn = false;
+      // (no stale position: coming back later must not read as a violent push)
+      this.satPrevY = null;
       return;
     }
     if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
     this.satOn = true;
-    const { w: satW, h: satH } = this.satSize(W, H);
-    const ax = W * 0.68, ay = Math.max(H * 0.7, (this.h2B || 0) + satH * 0.3);
+    const SP = this.satPlace(W, H), satW = SP.satW, satH = SP.satH, ax = SP.ax, ay = SP.ay;
     // how far it travels: from just below the frame (s = -1) to just above it (s = +1), straight with the scroll,
     // so it shows up as soon as the page starts moving
     const e = s;
-    const below = H - (ay - satH * 0.5) + 12, above = ay + satH * 0.5 + 12;
+    // (with room to spare: the 3D satellite's wings and antennas reach past the photo's frame)
+    const below = H - (ay - satH * 0.5) + 12 + H * 0.3, above = ay + satH * 0.5 + 12 + H * 0.3;
     const y = ay - e * (s < 0 ? below : above);
     const sv = Math.round(satW) + 'px';
     if (el._sw !== sv) {
@@ -722,8 +757,9 @@ export class JourneyEngine {
     this.sat3DLoad();
     const S3 = this.s3d, gl = this.satGl;
     if (S3 && gl) {
-      // the GL canvas is the size of the screen, its top-left on the screen's top-left when the satellite rests
-      const pos = -ax + 'px', top = -ay + 'px';
+      // the GL canvas is the size of the screen and stays over it while the satellite travels (the satellite moves
+      // inside the scene): it is never cut by the canvas's own edge, only by the screen's
+      const pos = -ax + 'px', top = (-y).toFixed(1) + 'px';
       if (gl.style.left !== pos) gl.style.left = pos;
       if (gl.style.top !== top) gl.style.top = top;
       if (gl._w !== W || gl._h !== H) {
@@ -732,9 +768,9 @@ export class JourneyEngine {
         gl.style.width = W + 'px';
         gl.style.height = H + 'px';
       }
-      drawCRT(this, dt, 1);
-      S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, ay - H * 0.14, satW * 1.25);
-      S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick });
+      const crt = drawCRT(this, dt, 1);
+      S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, SP.glY + (y - ay), SP.px);
+      S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, crt: crt });
       return;
     }
     this.satTurn = { rz: s * 2, ry: 0 };
@@ -746,9 +782,17 @@ export class JourneyEngine {
   sat3DLoad() {
     if (this.s3dTried || this.reduce || !this.satGl) return;
     this.s3dTried = true;
+    // The screen's texture canvas is made at its final size and painted with the tube's dark: three.js sizes the
+    // texture's GPU storage on its first upload, so a canvas that grew afterwards (it used to be sized on the first
+    // drawCRT, which runs at 30 fps and could miss the satellite's first frame) left the screen black for good.
     const off = document.createElement('canvas');
     off._lw = 560;
     off._lh = 388;
+    off.width = off._lw;
+    off.height = off._lh;
+    const oc = off.getContext('2d');
+    oc.fillStyle = '#030c06';
+    oc.fillRect(0, 0, off.width, off.height);
     import('./sat3d')
       .then((m) => m.createSat3D(this.satGl, off))
       .then((o) => {
@@ -781,7 +825,8 @@ export class JourneyEngine {
     }
     // the 3D loads with the first look at the station; once it is in, the card is not shown on wide screens even
     // while the balloon is out of frame (between stations), so the card never flashes in during the passages
-    if (this.isWide(W, H) && !this.reduce && !this.legacy && vis[1] > 0) this.site3DLoad();
+    // (loaded early, while the hero rests, so it is ready to rise into view the first time)
+    if (this.isWide(W, H) && !this.reduce && !this.legacy && (vis[1] > 0 || (vis[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.site3DLoad();
     const S3 = on ? this.s3s : null;
     const show = !!S3;
     if (show !== this.siteOn) {
@@ -793,21 +838,26 @@ export class JourneyEngine {
       this.siteGone = gone;
       if (this.rootEl) this.rootEl.classList.toggle('site3d', gone);
     }
-    // the card's screen
-    const cv = this.scrCv;
-    if (cv && vis[1] > 0.01 && !gone) {
+    // the card's screen: the desktop layout in a wide card, the phone layout (without the phone's bars) in a narrow one,
+    // where a 1100 px page scaled down to a third would be unreadable
+    const cv = this.scrCv, wh = this.scrWH;
+    if (cv && wh && vis[1] > 0.01 && !gone) {
       const D = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(cv.clientWidth * D), h = Math.round(cv.clientHeight * D);
+      const w = Math.round(wh[0] * D), h = Math.round(wh[1] * D);
       if (w > 0 && h > 0) {
         if (cv.width !== w || cv.height !== h) {
           cv.width = w;
           cv.height = h;
-          cv._st = null;
+          // a new size redraws the pages, but the loop keeps its place (no replayed loading while a window is dragged)
+          if (cv._st) cv._st.pages = {};
         }
-        drawScreen(this, cv, 'd', dt);
+        drawScreen(this, cv, wh[0] < 560 ? 'c' : 'd', dt);
       }
     }
-    if (!show) return;
+    if (!show) {
+      this.sitePrevY = null;
+      return;
+    }
     const gl = this.siteGl;
     if (gl._w !== W || gl._h !== H) {
       gl._w = W;
@@ -815,15 +865,97 @@ export class JourneyEngine {
       gl.style.width = W + 'px';
       gl.style.height = H + 'px';
     }
-    const tr = 'translate3d(0,' + (-s * H * 1.05).toFixed(1) + 'px,0)';
-    if (gl.style.transform !== tr) gl.style.transform = tr;
+    // Coming and going, the rig moves inside the scene, not the canvas: the canvas stays over the whole screen, so the
+    // balloon, high above the phone, is never cut by the canvas's own edge while it travels (only by the screen's).
+    // It travels far enough that at either end nothing of it is left on screen.
+    if (gl.style.transform) gl.style.transform = '';
+    const travel = -s * H * 1.32;
     // scroll speed in screens per second (smoothed): a push the phone swings out
     const v = this.sitePrevY == null ? 0 : (this.ys - this.sitePrevY) / Math.max(dt, 1e-3) / H;
     this.sitePrevY = this.ys;
     this.siteKick = (this.siteKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.siteKick || 0)) * Math.min(1, dt * 8);
     const scr = drawScreen(this, this.phoneCv, 'm', dt);
-    S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), W * 0.66, H * 0.74, Math.max(200, Math.min(300, H * 0.25)));
+    // (the phone large enough to read its screen: about half the screen's height)
+    S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), W * 0.68, H * 0.62 + travel, Math.max(300, Math.min(480, H * 0.47)));
     S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.siteKick, scr: scr });
+  }
+  // ---------------------------------------------------------------- Começar: inside the Cupola (prototype)
+  // On wide screens with WebGL and full motion the camera goes in: the Cupola's frame comes in from beyond the edges of
+  // the screen as the station arrives, the sunrise is seen through its windows, and the project is a flight checklist
+  // floating on a clipboard, with the mission patch on it. The card leaves; its button moves to the text column.
+  cupFrame(G, dt) {
+    if (this.comecarV !== 'cupula') return;
+    const vis = this.vis || [0, 0, 0, 0, 0];
+    const W = G.vw, H = G.vh, T = this.T;
+    const ok = !!this.cupW && this.isWide(W, H) && T.hs.length > 4 && !this.reduce && !this.legacy;
+    // loaded while the visitor is still at the satellite, so it is ready when they arrive
+    const q = this.POS[4];
+    if (ok && (vis[this.ORD[q - 1]] > 0.3 || vis[4] > 0)) this.cup3DLoad();
+    const ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q];
+    const enter = ok ? (ys >= a1 ? 1 : Math.max(0, (ys - a0) / Math.max(1, a1 - a0))) : 0;
+    const C3 = enter > 0 ? this.c3d : null, show = !!C3;
+    if (show !== this.cupOn) {
+      this.cupOn = show;
+      this.cupW.style.visibility = show ? 'visible' : 'hidden';
+    }
+    const gone = ok && !!this.c3d;
+    if (gone !== this.cupGone) {
+      this.cupGone = gone;
+      if (this.rootEl) this.rootEl.classList.toggle('cupola', gone);
+    }
+    if (!show) {
+      this.cupPrevY = null;
+      return;
+    }
+    const gl = this.cupGl;
+    if (gl._w !== W || gl._h !== H) {
+      gl._w = W;
+      gl._h = H;
+      gl.style.width = W + 'px';
+      gl.style.height = H + 'px';
+    }
+    const v = this.cupPrevY == null ? 0 : (this.ys - this.cupPrevY) / Math.max(dt, 1e-3) / H;
+    this.cupPrevY = this.ys;
+    this.cupKick = (this.cupKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.cupKick || 0)) * Math.min(1, dt * 8);
+    const page = drawChecklist(this, this.pageCv, dt), patch = drawPatch(this, this.patchCv);
+    // the window on the right, its central glass over the sunrise (the sun rises at 0.9 of the width); the clipboard
+    // between the text column and the window
+    // the central window is centred near where the sun comes up over the limb (0.9 of the width), so the sunrise is
+    // framed by it; the clipboard floats between the text column and the window, overlapping only its left edge
+    const R = Math.min(H * 0.2, W * 0.13), wx = W * 0.82, wy = Math.min(H * 0.64, this.limbY(G, W * 0.9) - R * 0.05);
+    // (narrower screens: a smaller clipboard, so the window and its sunrise stay in view)
+    const ch = Math.min(H * 0.54, 560, W * 0.36), cw = ch * 0.735;
+    const cx = Math.min(Math.max((this.tbR && this.tbR[4]) || 0, W * 0.4) + 40 + cw / 2, wx - R - cw * 0.3);
+    this.c3d.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), { x: wx, y: wy, r: R }, { x: cx, y: H * 0.5, h: ch }, enter);
+    const pen = this.pageCv._st && this.pageCv._st.pen;
+    this.c3d.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.cupKick, dawn: this.dawn, page: page, patch: patch, pen: pen });
+  }
+  cup3DLoad() {
+    if (this.c3dTried || !this.cupGl) return;
+    this.c3dTried = true;
+    // the pen's handwriting face (layout.tsx, --font-hand): asked for now, the page redraws once it is in
+    try {
+      const hf = window.getComputedStyle(document.documentElement).getPropertyValue('--font-hand').trim();
+      if (hf && document.fonts) document.fonts.load('600 30px ' + hf).then(() => { this.handFont = hf; }).catch(() => {});
+    } catch (e) {
+      /* keep the italic fallback */
+    }
+    const pg = document.createElement('canvas');
+    pg.width = 720;
+    pg.height = 960;
+    const pt = document.createElement('canvas');
+    pt.width = pt.height = 512;
+    this.pageCv = pg;
+    this.patchCv = pt;
+    import('./cupola3d')
+      .then((m) => m.createCupola(this.cupGl, pg, pt))
+      .then((o) => {
+        if (this.dead) return o.dispose();
+        this.c3d = o;
+      })
+      .catch((err) => {
+        if (typeof console !== 'undefined') console.warn('[cupola3d]', err && err.message ? err.message : err);
+      });
   }
   // three.js (shared with the satellite's chunk) and the balloon load only on wide screens with full motion; until it
   // is ready (or if it fails) the card stays
@@ -856,11 +988,12 @@ export class JourneyEngine {
     this.smx = ease(this.smx || 0, this.mx || 0, 1.4);
     this.smy = ease(this.smy || 0, this.my || 0, 1.4);
     const u = this.satSize(G.vw, G.vh).w / 1000, tn = this.satTurn || { rz: 0, ry: 0 };
-    const bx = (Math.sin(t * 0.12) * 10 + Math.sin(t * 0.047 + 1.3) * 6) * u - this.smx * 10 * u;
-    const by = (Math.sin(t * 0.1 + 0.6) * 8 + Math.sin(t * 0.038 + 2.1) * 5) * u - this.smy * 6 * u;
-    const rz = Math.sin(t * 0.08) * 1.6 + Math.sin(t * 0.031 + 0.8) * 0.8 + tn.rz;
-    const ry = Math.sin(t * 0.06 + 2) * 3 + this.smx * 4 + tn.ry;
-    const rx = Math.sin(t * 0.1 + 1.1) * 1.5 - this.smy * 3;
+    // (small: the monitor is read, so the photo barely drifts)
+    const bx = (Math.sin(t * 0.12) * 4 + Math.sin(t * 0.047 + 1.3) * 2.5) * u - this.smx * 3 * u;
+    const by = (Math.sin(t * 0.1 + 0.6) * 3 + Math.sin(t * 0.038 + 2.1) * 2) * u - this.smy * 2 * u;
+    const rz = Math.sin(t * 0.08) * 0.6 + Math.sin(t * 0.031 + 0.8) * 0.3 + tn.rz * 0.4;
+    const ry = Math.sin(t * 0.06 + 2) * 1.2 + this.smx * 1.5 + tn.ry;
+    const rx = Math.sin(t * 0.1 + 1.1) * 0.6 - this.smy * 1.2;
     const tr = 'translate3d(' + bx.toFixed(1) + 'px,' + by.toFixed(1) + 'px,0) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + rz.toFixed(2) + 'deg)';
     if (el.style.transform !== tr) el.style.transform = tr;
   }
@@ -987,7 +1120,7 @@ export class JourneyEngine {
       ];
       return { t: 'Agente de IA', w: this.tkPicked >= 0 ? A[this.tkPicked] : ['Atendimentos que se repetem', 'Integração com os seus sistemas', 'Agente treinado e no ar'] };
     }
-    return { t: 'Site, segurança e IA', w: ['Site rápido e fácil de achar', 'Segurança em camadas', 'Agente de IA no atendimento'] };
+    return { t: 'Site, IA e segurança', w: ['Site rápido e fácil de achar', 'Agente de IA no atendimento', 'Segurança em camadas'] };
   }
   fillProject() {
     const P = (this.prj = this.project());
@@ -1040,115 +1173,23 @@ export class JourneyEngine {
     if (this.reduce || this.state.intro || vis < 0.95 || !this.spEv) return;
     this.spT += dt;
     while (this.spEv && this.spE < this.spEv.length && this.spT >= this.spEv[this.spE][0]) {
+      // the tour's own move to the next step waits while the Cupola's pen is still writing this one (and a moment
+      // after, to be read): a new step never cuts the writing
+      if (this.spEv[this.spE][2] && this.cupOn && this.pageCv && this.pageCv._st && this.pageCv._st.busy) break;
       const f = this.spEv[this.spE][1];
       this.spE += 1;
       f();
     }
   }
-  // the planet's rim is the progress bar: dawn light up to the step in focus, four marks, one label
-  drawEnd(ctx, G, v, dt) {
-    const W = G.vw, still = !!this.reduce, xs = [0.2, 0.4, 0.6, 0.8].map((f) => W * f);
-    const x0 = W * 0.03, x1 = W * 0.97, tgt = this.sp === 3 ? x1 : xs[this.sp];
-    this.spX = still || !this.spX ? tgt : this.spX + (tgt - this.spX) * Math.min(1, dt * 2.6);
-    const Y = (x) => this.limbY(G, x) - 1;
-    const path = (a, b) => {
-      ctx.beginPath();
-      for (let x = a; x <= b + 0.1; x += 8) {
-        if (x === a) ctx.moveTo(x, Y(x));
-        else ctx.lineTo(x, Y(x));
-      }
-    };
-    ctx.globalAlpha = v;
-    // the way ahead: a dotted rim
-    ctx.setLineDash([2, 6]);
-    ctx.lineWidth = 1.2;
-    ctx.strokeStyle = 'rgba(230,238,255,0.35)';
-    path(Math.max(x0, this.spX), x1);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    // the way done: dawn light along the rim
-    if (this.spX > x0 + 4) {
-      const g = ctx.createLinearGradient(x0, 0, this.spX, 0);
-      g.addColorStop(0, 'rgba(255,244,228,0)');
-      g.addColorStop(Math.min(0.5, 80 / Math.max(1, this.spX - x0)), 'rgba(255,244,228,0.9)');
-      g.addColorStop(1, 'rgba(255,250,240,1)');
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,232,206,0.9)';
-      ctx.shadowBlur = 10;
-      ctx.strokeStyle = g;
-      ctx.lineWidth = 2;
-      path(x0, this.spX);
-      ctx.stroke();
-      ctx.restore();
-    }
-    // continuous operation: a light keeps going around
-    if (this.sp === 3 && !still) {
-      const sx = x0 + ((this.fxClock * 240) % (x1 - x0));
-      ctx.save();
-      ctx.shadowColor = 'rgba(255,255,255,0.95)';
-      ctx.shadowBlur = 12;
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-      ctx.lineWidth = 2.6;
-      path(Math.max(x0, sx - 34), Math.min(x1, sx + 34));
-      ctx.stroke();
-      ctx.restore();
-    }
-    // the four steps on the rim
-    xs.forEach((x, i) => {
-      const y = Y(x), done = i < this.sp || this.sp === 3;
-      ctx.lineWidth = 1.5;
-      if (i === this.sp) {
-        const pu = still ? 0 : (this.fxClock % 1.6) / 1.6;
-        ctx.strokeStyle = 'rgba(255,255,255,' + (0.6 * (1 - pu)).toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.arc(x, y, 7 + 10 * pu, 0, 6.283);
-        ctx.stroke();
-        ctx.fillStyle = '#0b0f21';
-        ctx.strokeStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(x, y, 6.5, 0, 6.283);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(x, y, 2.8, 0, 6.283);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = done ? '#ffffff' : '#0b0f21';
-        ctx.strokeStyle = done ? '#ffffff' : 'rgba(255,255,255,0.5)';
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, 6.283);
-        ctx.fill();
-        ctx.stroke();
-      }
-    });
-    // one label, under the step in focus
-    const lab = ['01 · DIAGNÓSTICO', '02 · MAPEAMENTO', '03 · IMPLEMENTAÇÃO', '04 · OPERAÇÃO CONTÍNUA ↻'][this.sp];
-    ctx.font = '600 10px ' + this.font;
-    ctx.textAlign = 'center';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.4px';
-    const lx = xs[this.sp], ly = Y(lx) + 24, w = ctx.measureText(lab).width + 16;
-    ctx.fillStyle = 'rgba(5,8,20,0.8)';
-    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(lx - w / 2, ly - 10, w, 20, 10);
-    else ctx.rect(lx - w / 2, ly - 10, w, 20);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(lab, lx + 0.7, ly + 3.5);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.globalAlpha = 1;
-  }
   updateStills(P) {
     const S = P.S, w = [0, 0, 0, 0, 0], t = S.t;
     w[S.i] = 1;
     if (!S.hold) w[S.j] = t * t * t * (t * (t * 6 - 15) + 10);
-    (this.fbImgs || []).forEach((im, i) => this.setO(im, w[i]));
+    (this.fbImgs || []).forEach((im, i) => this.setO(im, w[this.POS[i]]));
   }
+  // k: the station (not its position)
   onStation(k) {
-    const st = this.ST[k];
+    const st = this.ST[this.POS[k]];
     if (this.railEl) {
       Array.from(this.railEl.querySelectorAll('[data-m]')).forEach((b, i) => {
         const on = i === st.rail;
@@ -1159,6 +1200,9 @@ export class JourneyEngine {
       this.setText(this.railEl, 'ph', st.ph);
     }
     this.setText(this.pillEl, 'pl', st.pill);
+    // the address follows the station also when the visitor scrolls (a reload or a shared link opens where they are);
+    // not while the page is still landing (a deep link can read as the hero for a moment before its jump applies)
+    if (!this.state.intro && this.T && this.T.hs.length > 4 && performance.now() - (this.mountT || 0) > 1000) this.setHash(k);
     if (k === 3) {
       this.setAgent();
       this.setTask(this.tk, false);
@@ -1166,8 +1210,9 @@ export class JourneyEngine {
     if (k === 4) {
       this.setCta();
       this.fillProject();
-      this.spX = 1;
       this.setStep(this.spPicked >= 0 ? this.spPicked : 0, false);
+      // arriving, the sky is already at the step in focus (it must not play a sunset left over from the last visit)
+      this.dawn = this.DAWN[this.sp || 0];
     }
     this.saveDwell();
     this.emit('jr:station', { k: k });
@@ -1177,6 +1222,7 @@ export class JourneyEngine {
     if (!p) return;
     this.ty = i;
     this.tyT = 0;
+    this.scrDone = false;
     if (user) this.tyPicked = i;
     // the whole station, not only the panel: the kinds of site are listed in the text column too
     // (the live site itself follows this.ty: screen.js)
@@ -1304,11 +1350,12 @@ export class JourneyEngine {
     this.h2B = h2 ? tb3.offsetTop + h2.offsetTop + h2.offsetHeight : 0;
     const h = this.rootEl && this.rootEl.querySelector('.hdr');
     this.hdrH = h ? h.offsetHeight : 64;
-    // Começar's testimonial: measured here (on resize), not per frame, so fitEndProof never forces a layout
-    const eq = this.s4 && this.s4.querySelector('.proof-end');
-    this.endQ = eq && eq.offsetParent ? { el: eq, l: eq.offsetLeft, r: eq.offsetLeft + eq.offsetWidth, t: eq.offsetTop } : null;
+    // each station's "também…" strip at the foot: panels placed by the engine stop above it
+    this.alsoR = secs.map((s) => {
+      const a = s && s.querySelector('.also');
+      return a && a.offsetParent ? { l: a.offsetLeft, r: a.offsetLeft + a.offsetWidth, t: a.offsetTop } : null;
+    });
     [this.p1, this.p2, this.p3, this.p4].forEach((p) => { if (p) p._pk = null; });
-    if (this.ovP && this.ovP['4'] && this.ovP['4'].rb) this.ovP['4'].rb.setAttribute('d', '');
     if (!this.ro && window.ResizeObserver && this.rootEl) {
       this.ro = new ResizeObserver(() => this.afterLayout());
       Array.from(this.rootEl.querySelectorAll('.tb,.hdr')).forEach((el) => this.ro.observe(el));
@@ -1326,6 +1373,8 @@ export class JourneyEngine {
     this.snapT = this.hasEnd && !this.legacy ? 0 : setTimeout(this.snapIdle, 180);
   };
   onScrollEnd = () => {
+    // (each frame of the engine's own glide ends a programmatic scroll: that is not the visitor stopping)
+    if (this.anim) return;
     this.glide = false;
     if (this.snapT) clearTimeout(this.snapT);
     // a short grace: someone turning the wheel notch by notch gets a scrollend between notches
@@ -1333,33 +1382,64 @@ export class JourneyEngine {
   };
   // any new input cancels a snap that is about to start
   onWheel = () => {
-    this.inT = performance.now();
+    this.inT = this.handT = performance.now();
     this.stopGlide();
     if (this.snapT) {
       clearTimeout(this.snapT);
       this.snapT = 0;
     }
   };
+  // the keys that scroll the page also stop a glide
+  onScrollKey = (e) => {
+    if (!this.anim) return;
+    const k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'PageDown' || k === 'PageUp' || k === 'Home' || k === 'End' || k === ' ') this.stopGlide();
+  };
   // when the scroll rests in the middle of a passage, finish it toward the station the visitor was heading to
   snapIdle = () => {
     this.snapT = 0;
-    if (this.down || this.dead || !this.T || this.state.intro) return;
+    if (this.anim || this.down || this.dead || !this.T || this.state.intro) return;
     const S = this.segAt(this.yt);
     if (S.hold) return;
     const fwd = this.dir >= 0 ? S.t > 0.2 : S.t > 0.8;
     const y = fwd ? this.T.hs[S.j] + 2 : this.T.he[S.i] - 2;
     this.scrollToY(y);
   };
+  // The engine's own glide (a snap that finishes a passage, a jump from the menu): eased in and out, unhurried, its
+  // length growing with the distance (about 0.9 s to finish a passage, at most 1.8 s across the whole trip), instead
+  // of the browser's smooth scroll, which is quick and abrupt at the end. It moves the page itself, frame by frame:
+  // the visitor's wheel, touch or keys stop it on the spot and take over.
   scrollToY(y) {
     const sc = this.scroller || (this.scroller = this.findScroller());
     if (!sc || !sc.scrollTo) return;
-    sc.scrollTo({ top: Math.max(0, y + this.rootTop), behavior: this.reduce ? 'auto' : 'smooth' });
-    this.glide = !this.reduce;
+    const from = sc.scrollTop || 0, to = Math.max(0, y + this.rootTop), d = to - from;
+    if (this.reduce || Math.abs(d) < 2) {
+      sc.scrollTo({ top: to, behavior: 'auto' });
+      return;
+    }
+    const vh = (this.state && this.state.vh) || 900;
+    const dur = Math.min(1800, Math.max(650, 520 + 520 * Math.sqrt(Math.abs(d) / vh)));
+    const id = (this.animId = (this.animId || 0) + 1), t0 = performance.now();
+    this.anim = true;
+    this.glide = true;
+    const step = (now) => {
+      if (this.dead || !this.anim || id !== this.animId) return;
+      const k = Math.min(1, (now - t0) / dur);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      sc.scrollTo({ top: from + d * e, behavior: 'instant' });
+      if (k < 1) requestAnimationFrame(step);
+      else {
+        this.anim = false;
+        this.glide = false;
+      }
+    };
+    requestAnimationFrame(step);
   }
-  // The browser ignores wheel turns while its own smooth scroll runs: a visitor turning the wheel (or touching the
-  // screen) during a snap or a menu glide stops it right there, and their input takes over.
+  // a visitor turning the wheel (or touching the screen, or pressing a key) during a snap or a menu glide stops it
+  // right there, and their input takes over
   stopGlide() {
-    if (!this.glide) return;
+    if (!this.glide && !this.anim) return;
+    this.anim = false;
     this.glide = false;
     const sc = this.scroller || (this.scroller = this.findScroller());
     if (sc && sc.scrollTo) sc.scrollTo({ top: sc.scrollTop, behavior: 'instant' });
@@ -1367,11 +1447,12 @@ export class JourneyEngine {
   go(k) {
     if (this.state.intro) this.skipIntro();
     if (!this.T || !this.T.hs.length) return;
-    const i = Math.max(0, Math.min(this.ST.length - 1, k));
+    const i = Math.max(0, Math.min(this.ST.length - 1, k)), p = this.POS[i];
     this.dir = 1;
-    this.scrollToY(i === 0 ? 0 : this.T.hs[i] + 2);
+    this.scrollToY(p === 0 ? 0 : this.T.hs[p] + 2);
     this.setHash(i);
   }
+  // by station
   HASH = ['', '#site', '#seguranca', '#agente', '#comecar'];
   setHash(i) {
     try {
@@ -1386,8 +1467,9 @@ export class JourneyEngine {
     if (i < 1 || !this.T || !this.T.hs.length) return false;
     if (this.state.intro) this.setState({ intro: false });
     const sc = this.scroller || (this.scroller = this.findScroller());
-    const y = this.T.hs[i] + 2;
+    const y = this.T.hs[this.POS[i]] + 2;
     if (sc && sc.scrollTo) sc.scrollTo({ top: y + this.rootTop, behavior: 'auto' });
+    this.jumpY = y;
     this.yt = y;
     this.ys = y;
     this.yPrev = y;
@@ -1429,7 +1511,31 @@ export class JourneyEngine {
     if (g && this.rootEl && this.rootEl.contains(g)) {
       e.preventDefault();
       this.go(+g.getAttribute('data-go'));
+      return;
     }
+    // links still without a destination (href="#": see the plan, fase B item 3) must not throw the visitor back to
+    // the top of the ~8000 px track
+    if (t.closest('a[href="#"]')) e.preventDefault();
+  };
+  // the address changed only its hash (a link to #site, the visitor editing it, back/forward): go to that station
+  onHash = () => {
+    const i = this.HASH.indexOf(window.location.hash);
+    if (i >= 1) this.go(i);
+  };
+  // the lists of tabs (kinds of site, layers, abilities, steps) answer the arrow keys, Home and End, as tablists do:
+  // focus moves to the neighbour and selects it
+  onKey = (e) => {
+    const t = e.target;
+    if (!t || !t.closest || t.getAttribute('role') !== 'tab') return;
+    const list = t.closest('[role="tablist"]');
+    if (!list) return;
+    const tabs = Array.from(list.querySelectorAll('[role="tab"]')), i = tabs.indexOf(t);
+    const k = e.key, n = tabs.length;
+    const j = k === 'ArrowRight' || k === 'ArrowDown' ? (i + 1) % n : k === 'ArrowLeft' || k === 'ArrowUp' ? (i + n - 1) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
+    if (j < 0 || i < 0) return;
+    e.preventDefault();
+    tabs[j].focus();
+    tabs[j].click();
   };
   // keyboard users land on content that is not on screen: bring its station in
   onFocus = (e) => {
@@ -1438,15 +1544,18 @@ export class JourneyEngine {
     const k = +sec.getAttribute('data-sec');
     if (k !== this.k) this.go(k);
   };
-  onDown = () => {
+  onDown = (e) => {
     this.down = true;
+    this.handT = performance.now();
     if (this.hasEnd && !this.legacy) this.stopGlide();
     if (this.snapT && this.hasEnd && !this.legacy) {
       clearTimeout(this.snapT);
       this.snapT = 0;
     }
+    this.cupPointer('down', e);
   };
-  onUp = () => {
+  onUp = (e) => {
+    this.cupPointer('up', e);
     this.down = false;
     // with scrollend, the snap waits for it: a touch scroll cancels the pointer right away (pointercancel) while the
     // finger may still be resting on the screen
@@ -1463,7 +1572,67 @@ export class JourneyEngine {
       this.px = e.clientX;
       this.py = e.clientY;
     }
+    this.cupPointer(this.cupDrag ? 'move' : 'hover', e);
   };
+  // The Cupola's clipboard and pen answer the visitor's hands (cupola3d.js pointer()): hovered, the cursor says they
+  // can be grabbed; clicked or tapped, they get a push; dragged with a mouse or a pen, they follow and are thrown.
+  // Text, buttons and panels keep their own clicks; a touch only taps (a finger dragging is scrolling the page).
+  cupPointer(type, e) {
+    const C = this.c3d;
+    if (!C || !this.cupOn || !e) {
+      if (type === 'up') this.cupDrag = false;
+      return;
+    }
+    const sec = this.s4;
+    if (type === 'up') {
+      if (this.cupDrag) C.pointer('up', 0, 0);
+      this.cupDrag = false;
+      if (this.rootEl) this.rootEl.classList.remove('cupdrag');
+      return;
+    }
+    const t = e.target, ui = t && t.closest && t.closest('a,button,input,label,.tb,.panel,.proof,.also,.hdr,.railw,.pill,.copy');
+    const r = this.cupGl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    if (type === 'move') {
+      C.pointer('move', x, y);
+      return;
+    }
+    if (ui) {
+      if (sec && sec.style.cursor) sec.style.cursor = '';
+      return;
+    }
+    if (type === 'hover') {
+      // pointer speed, for the brush of a quick pass
+      const now = performance.now(), dtp = Math.max(0.008, (now - (this.cupPT || 0)) / 1000);
+      const vx = this.cupPX == null ? 0 : (e.clientX - this.cupPX) / dtp, vy = this.cupPY == null ? 0 : (e.clientY - this.cupPY) / dtp;
+      this.cupPX = e.clientX;
+      this.cupPY = e.clientY;
+      this.cupPT = now;
+      if (e.pointerType === 'touch') return;
+      const h = C.pointer('hover', x, y, false, vx, vy);
+      const cur = h ? 'grab' : '';
+      if (sec && sec.style.cursor !== cur) sec.style.cursor = cur;
+      return;
+    }
+    const touch = e.pointerType === 'touch';
+    const h = C.pointer('down', x, y, touch);
+    if (!h) return;
+    if (h.dragging) {
+      this.cupDrag = true;
+      if (sec) sec.style.cursor = 'grabbing';
+      if (this.rootEl) this.rootEl.classList.add('cupdrag');
+    }
+    // the open last line of the checklist, "agendar diagnóstico": the real button answers
+    if (h.what === 'board' && h.uv && h.uv.y > 760 && h.uv.y < 870 && h.uv.x < 560) this.pulseCta();
+  }
+  pulseCta() {
+    const b = this.s4 && this.s4.querySelector('.s4cta .btn-p');
+    if (!b) return;
+    b.classList.remove('pulse');
+    void b.offsetWidth;
+    b.classList.add('pulse');
+    clearTimeout(this.pulseT);
+    this.pulseT = setTimeout(() => b.classList.remove('pulse'), 1600);
+  }
   onLeave = () => {
     this.px = null;
     this.py = null;
@@ -1472,8 +1641,25 @@ export class JourneyEngine {
     if (this.rz) return;
     this.rz = requestAnimationFrame(() => {
       this.rz = 0;
+      // The track is measured in viewport heights: a new height moves every station. Keep the visitor where they were
+      // (same station, same point of the hold or passage) instead of leaving them mid-passage, unless they are
+      // scrolling right now (a phone's address bar showing or hiding while the finger moves).
+      const was = this.T && this.T.hs.length > 4 && !this.state.intro ? this.segAt(this.yt) : null;
+      const fr = was && was.hold ? (this.yt - this.T.hs[was.i]) / Math.max(1, this.T.he[was.i] - this.T.hs[was.i]) : 0;
       this.scroller = this.findScroller();
       this.setState(this.measure());
+      // (a gesture, not any scroll: the engine's own jumps scroll too, and a deep link landing while the window still
+      // settles its size must be kept)
+      if (was && !this.down && performance.now() - (this.handT || 0) > 300) {
+        const T = this.T;
+        const y = was.hold ? T.hs[was.i] + Math.max(0, Math.min(1, fr)) * (T.he[was.i] - T.hs[was.i]) : T.he[was.i] + was.t * (T.hs[was.j] - T.he[was.i]);
+        if (Math.abs(y - this.yt) > 1) {
+          const sc = this.scroller;
+          if (sc && sc.scrollTo) sc.scrollTo({ top: Math.max(0, y + this.rootTop), behavior: 'auto' });
+          this.yt = this.ys = this.yPrev = y;
+          this.yo = 0;
+        }
+      }
       setTimeout(() => this.afterLayout(), 60);
     });
   };
@@ -1663,7 +1849,10 @@ export class JourneyEngine {
       this.pickTier(L.gl);
       this.layers = [L];
       this.cvEl.addEventListener('webglcontextlost', this.onLost);
+      this.cvEl.addEventListener('webglcontextrestored', this.onRestored);
     } catch (err) {
+      // the stills stay; say why, so a shader that does not compile on some GPU is not a silent failure
+      if (typeof console !== 'undefined') console.warn('[stage] WebGL indisponível, ficam as imagens estáticas:', err && err.message ? err.message : err);
       this.layers = null;
     }
   }
@@ -1700,6 +1889,23 @@ export class JourneyEngine {
     // preserveDrawingBuffer stays off (nothing reads the stage back): with it on, some drivers copy the buffer every frame
     const gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: this.legacy });
     if (!gl) return null;
+    // The same canvas comes back after a remount (React Fast Refresh, a client navigation that keeps the DOM) with the
+    // context the previous engine let go of in unmount(): bring it back before building on it.
+    if (gl.isContextLost()) {
+      const x = cv._lose;
+      if (!x) return null;
+      await new Promise((res) => {
+        const done = () => { cv.removeEventListener('webglcontextrestored', done); res(); };
+        cv.addEventListener('webglcontextrestored', done);
+        setTimeout(done, 1500);
+        x.restoreContext();
+      });
+      if (this.dead) return null;
+      if (gl.isContextLost()) throw new Error('o contexto WebGL não voltou');
+    }
+    // without highp in fragment shaders the limb's curvature (Rc squared, ~1e7) overflows: keep the stills
+    const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+    if (!hp || !hp.precision) throw new Error('GPU sem precisão highp no fragment shader');
     const t0 = performance.now();
     // loop form: 3 vec4 per tuft in fragment uniforms on top of the stage's own, plus two extensions (see fsFull)
     const loop = this.shaderForm === 'loop' && gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= this.INST.length * 3 + 24 &&
@@ -1751,7 +1957,10 @@ export class JourneyEngine {
         if (this.dead || gl.isContextLost()) return null;
       }
     }
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr) || 'link');
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+      const why = gl.isContextLost() ? 'contexto WebGL perdido' : 'fs ' + gl.getShaderParameter(fs, gl.COMPILE_STATUS) + ', vs ' + gl.getShaderParameter(vs, gl.COMPILE_STATUS);
+      throw new Error('link (' + why + ', forma ' + (loop ? 'laço' : 'desenrolada') + '): ' + (gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr) || ''));
+    }
     this.loadMs = { tex: t2 - t1, shader: performance.now() - t0 - (t2 - t1), form: loop ? 'laço' : 'desenrolado', par: !!pc };
     gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -1787,7 +1996,8 @@ export class JourneyEngine {
     gl.uniform4f(L.U.uAsc, G.apex, G.Rc, G.c, G.cs);
     gl.uniform4f(L.U.uLook, G.a, G.drift, G.tilt, G.stars);
     gl.uniform4f(L.U.uNight, G.E, G.T, G.w, this.cam);
-    gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, 0);
+    // the sunrise only while the Começar station is on screen (the other stations never run that block)
+    gl.uniform4f(L.U.uMoon, G.moon, G.end, G.re, this.vis && this.vis[4] > 0 ? 1 + this.dawn : 0);
     // same scale as layGeo, so the painted atmosphere bands meet the defense layers
     gl.uniform1f(L.U.uAtm, G.vh < 700 ? 0.5 : 1);
     const X = L.tq;
@@ -1824,6 +2034,15 @@ export class JourneyEngine {
     this.layers = null;
     if (!this.dead) this.setState({ live: false, settled: false });
   };
+  // the GPU came back (driver reset, the system woke up): rebuild the stage instead of keeping the stills for good
+  onRestored = () => {
+    if (this.dead || this.layers || this.reduce) return;
+    if (this.cvEl) {
+      this.cvEl.removeEventListener('webglcontextlost', this.onLost);
+      this.cvEl.removeEventListener('webglcontextrestored', this.onRestored);
+    }
+    this.startLive();
+  };
   tick = (now) => {
     if (this.dead) return;
     this.raf = requestAnimationFrame(this.tick);
@@ -1834,13 +2053,15 @@ export class JourneyEngine {
     if (this.legacy) {
       this.ys += (this.yt - this.ys) * Math.min(1, dt * 9);
       if (Math.abs(this.yt - this.ys) < 0.3) this.ys = this.yt;
+    } else if (this.reduce) {
+      this.ys = this.yt;
     } else {
-      const dy = this.yPrev == null ? 0 : this.yt - this.yPrev;
+      // The camera follows the visitor's scroll closely (they set the pace), through a short smoothing: the steps of a
+      // wheel notch by notch become one continuous move, with no lag to feel. (No top speed: a fast flick is theirs.)
+      this.ys += (this.yt - this.ys) * (1 - Math.exp(-dt / this.CAM_TAU));
+      if (Math.abs(this.yt - this.ys) < 0.4) this.ys = this.yt;
       this.yPrev = this.yt;
-      if (Math.abs(dy) > this.jumpPx) this.yo -= dy;
-      this.yo *= Math.exp(-dt / 0.07);
-      if (Math.abs(this.yo) < 0.3) this.yo = 0;
-      this.ys = this.yt + this.yo;
+      this.yo = 0;
     }
     if (live) {
       const wind = Math.max(0, this.props.vento ?? 1);
@@ -2010,14 +2231,18 @@ export class JourneyEngine {
   // ---------------------------------------------------------------- lifecycle
   mount() {
     this.dead = false;
+    this.mountT = performance.now();
+    this.handT = 0;
     this.reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.hudInit();
     window.addEventListener('scroll', this.onScroll, { passive: true, capture: true });
     if (this.hasEnd && !this.legacy) {
       window.addEventListener('scrollend', this.onScrollEnd, { passive: true, capture: true });
       window.addEventListener('wheel', this.onWheel, { passive: true });
+      window.addEventListener('keydown', this.onScrollKey);
     }
     window.addEventListener('resize', this.onResize, { passive: true });
+    window.addEventListener('hashchange', this.onHash);
     window.addEventListener('pointermove', this.onPointer, { passive: true });
     document.addEventListener('pointerleave', this.onLeave);
     window.addEventListener('blur', this.onLeave);
@@ -2027,6 +2252,7 @@ export class JourneyEngine {
     if (this.rootEl) {
       this.rootEl.addEventListener('click', this.onClick);
       this.rootEl.addEventListener('focusin', this.onFocus);
+      this.rootEl.addEventListener('keydown', this.onKey);
     }
     this.font = (this.rootEl && window.getComputedStyle(this.rootEl).fontFamily) || 'sans-serif';
     this.restoreDwell();
@@ -2042,8 +2268,10 @@ export class JourneyEngine {
       this.scroller = this.findScroller();
       this.setState(this.measure());
       this.afterLayout();
-      if (deep) this.jumpToHash();
-      else this.startIntro(true);
+      // the layout settled: land the deep link again (the first jump can be clamped while the track is not laid out
+      // yet), unless the visitor already moved by hand (wheel, touch, keys)
+      if (deep && !this.handT) this.jumpToHash();
+      else if (!deep) this.startIntro(true);
     }, 400);
     if (!this.reduce) this.startLive();
     this.raf = requestAnimationFrame(this.tick);
@@ -2059,10 +2287,16 @@ export class JourneyEngine {
       this.s3s.dispose();
       this.s3s = null;
     }
+    if (this.c3d) {
+      this.c3d.dispose();
+      this.c3d = null;
+    }
     window.removeEventListener('scroll', this.onScroll, { capture: true });
     window.removeEventListener('scrollend', this.onScrollEnd, { capture: true });
     window.removeEventListener('wheel', this.onWheel);
+    window.removeEventListener('keydown', this.onScrollKey);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('hashchange', this.onHash);
     window.removeEventListener('pointermove', this.onPointer);
     document.removeEventListener('pointerleave', this.onLeave);
     window.removeEventListener('blur', this.onLeave);
@@ -2075,20 +2309,37 @@ export class JourneyEngine {
     if (this.rootEl) {
       this.rootEl.removeEventListener('click', this.onClick);
       this.rootEl.removeEventListener('focusin', this.onFocus);
+      this.rootEl.removeEventListener('keydown', this.onKey);
     }
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.rz) cancelAnimationFrame(this.rz);
     if (this.ro) this.ro.disconnect();
+    if (this.scrRO) this.scrRO.disconnect();
     if (this.introRaf) cancelAnimationFrame(this.introRaf);
-    [this.settleT, this.mt, this.snapT, this.introEndT].forEach((t) => { if (t) clearTimeout(t); });
+    [this.settleT, this.mt, this.snapT, this.introEndT, this.pulseT].forEach((t) => { if (t) clearTimeout(t); });
     if (this.hud) {
       this.hud.el.remove();
       this.hud = null;
     }
     document.documentElement.classList.remove('jr-legacy');
     if (window.__journey === this) delete window.__journey;
-    if (this.layers) this.layers.forEach((L) => { const x = L.gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); });
+    // let the GPU go now; the extension is kept on the canvas so a remount on the same canvas can restore it
+    if (this.cvEl) {
+      this.cvEl.removeEventListener('webglcontextlost', this.onLost);
+      this.cvEl.removeEventListener('webglcontextrestored', this.onRestored);
+    }
+    if (this.layers) this.layers.forEach((L) => {
+      const x = L.gl.getExtension('WEBGL_lose_context');
+      if (x) {
+        // a lost context can only be restored if its "lost" event was prevented
+        L.gl.canvas.addEventListener('webglcontextlost', (ev) => ev.preventDefault(), { once: true });
+        L.gl.canvas._lose = x;
+        x.loseContext();
+      }
+    });
     this.layers = null;
+    if (this.sat1) this.sat1.classList.remove('gl');
+    if (this.rootEl) this.rootEl.classList.remove('site3d', 'cupola');
   }
   // values the React markup binds to (everything else is driven imperatively, frame by frame)
   renderVals() {

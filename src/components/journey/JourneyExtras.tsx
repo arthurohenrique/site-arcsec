@@ -2,14 +2,12 @@
 
 // Peças das estações que preenchem os vazios da jornada:
 // - Site: os tipos de site em lista na coluna do texto (como as listas do Agente e do Começar);
-// - Segurança: quantos ataques cada camada parou, dentro do próprio painel (o céu fica livre para os meteoros);
 // - em cada frente: um depoimento que acompanha o item em foco.
-// Os componentes só escutam os eventos do motor (jr:sel, jr:stop); quem move a cena continua sendo o motor.
+// Os componentes só escutam os eventos do motor (jr:sel, jr:station); quem move a cena continua sendo o motor.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 type Kind = 'ty' | 'lay' | 'tk';
 type Sel = { kind: Kind; i: number; user: boolean };
-type Stop = { type: string; layer: number; user: boolean };
 
 // rótulos espelhados da marcação e do motor (engine.js: TY, LAY, TK)
 const TY_NAMES = ['Institucional', 'Loja virtual', 'Plataforma', 'Landing page'];
@@ -95,23 +93,6 @@ export function SiteTypeList() {
         </button>
       ))}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------- Segurança: contagem por camada
-
-// A cena da Segurança é dos meteoros: em vez de um cartão de registro na frente do planeta, cada camada do painel
-// mostra quantos ataques parou. O nome de cada ataque já aparece no ponto do impacto (motor, drawSec).
-export function LayCount({ i }: { i: number }) {
-  const [n, setN] = useState(0);
-  useJourney<Stop>('jr:stop', (d) => {
-    if (d.layer === i) setN((v) => v + 1);
-  });
-  if (!n) return null;
-  return (
-    <span className="lc" aria-live="off">
-      <b>{n}</b> {n === 1 ? 'parado' : 'parados'}
-    </span>
   );
 }
 
@@ -210,11 +191,11 @@ const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[
   },
   // fechamento: o cliente que contratou mais de uma frente
   end: {
-    proj: 'Site, segurança e IA',
+    proj: 'Site, IA e segurança',
     names: [],
     items: [
       {
-        q: 'Uma equipe só cuida do site, da segurança e do atendimento com IA. Quando algo muda, ninguém empurra o problema para outro fornecedor.',
+        q: 'Uma equipe só cuida do site, do atendimento com IA e da segurança. Quando algo muda, ninguém empurra o problema para outro fornecedor.',
         name: 'Renata Vieira',
         role: 'Diretora executiva, Grupo Solaris Saúde',
         img: av('renata-vieira'),
@@ -234,22 +215,30 @@ export function ProofBlock({ kind }: { kind: Kind | 'end' }) {
   const ref = useRef<HTMLElement>(null);
   const [fit, setFit] = useState(true);
   const inCol = kind === 'ty' || kind === 'tk';
+  // The check never gives up: the block may be display:none when it mounts (phone layout, a tablet turned later) and
+  // the web font may swap in afterwards, so it measures on screen boxes whenever the column, the station, the strip
+  // or the font change, and again when the station comes in. Hidden (no box) means "no answer yet", not "fits".
   useEffect(() => {
     const el = ref.current;
-    const tb = el && (el.offsetParent as HTMLElement | null);
     const sec = el && (el.closest('.sec') as HTMLElement | null);
-    if (!inCol || !el || !tb || !sec) return;
+    if (!inCol || !el || !sec) return;
     const also = sec.querySelector<HTMLElement>('.also');
     const check = () => {
-      const bottom = tb.offsetTop + el.offsetTop + el.offsetHeight;
-      const limit = also && also.offsetParent ? also.offsetTop - 24 : sec.clientHeight - 24;
-      setFit(bottom <= limit);
+      const eb = el.getBoundingClientRect();
+      if (!eb.height) return;
+      const ab = also && also.getBoundingClientRect();
+      const limit = ab && ab.height ? ab.top - 24 : sec.getBoundingClientRect().bottom - 24;
+      setFit(eb.bottom <= limit);
     };
     check();
     const ro = new ResizeObserver(check);
-    ro.observe(tb);
-    ro.observe(sec);
-    return () => ro.disconnect();
+    [el.closest('.tb'), sec, also].forEach((n) => n && ro.observe(n));
+    document.addEventListener('jr:station', check);
+    if (document.fonts) document.fonts.ready.then(check).catch(() => {});
+    return () => {
+      ro.disconnect();
+      document.removeEventListener('jr:station', check);
+    };
   }, [inCol, i]);
   const P = PROOF[kind];
   const Q = P.items[i] ?? P.items[0];
