@@ -18,8 +18,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .ov .lt{font-size:10.5px;font-weight:600;letter-spacing:.1em;fill:#fff}
 
 .hdr{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px var(--mx);box-sizing:border-box}
-.brand{display:flex;align-items:center}
+.brand{display:flex;align-items:center;gap:10px}
 .brand img{height:32px;width:auto;display:block}
+.brand-w{height:15px;width:auto;display:block;filter:drop-shadow(0 1px 8px rgba(2,6,20,0.55))}
 .nav{display:flex;align-items:center;gap:4px}
 .nl{background:none;border:0;cursor:pointer;color:rgba(255,255,255,0.86);text-decoration:none;font-size:14px;font-weight:500;padding:10px 12px;border-radius:6px;text-shadow:0 1px 10px rgba(2,6,20,0.55);transition:color .2s ease,background .2s ease;white-space:nowrap}
 .v2 a.nl{color:rgba(255,255,255,0.86)}
@@ -266,6 +267,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 @media (max-height: 700px){
 .hdr{padding:12px var(--mx)}
 .brand img{height:26px}
+.brand{gap:8px}.brand-w{height:12px}
 .nl{font-size:13px;padding:8px 10px}
 .tb{top:74px;gap:10px}
 .s1 .tb{width:min(500px,44vw)}
@@ -517,6 +519,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .v2{--mx:24px}
 .hdr{padding:10px var(--mx)}
 .brand img{height:24px}
+.brand{gap:8px}.brand-w{height:11px}
 .nav .nl{display:none}
 .hcol{padding:60px 24px 14px}
 .hlogo{width:clamp(96px,26vh,140px);margin-bottom:10px}
