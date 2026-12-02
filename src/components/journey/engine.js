@@ -5,7 +5,7 @@
 // Portado do protótipo do canvas (board Main v2, versão 43).
 import { STAGE_FS } from './shader';
 import { STAGE_SPR, STAGE_INST } from './tables';
-import { drawBolide } from './bolide';
+import { drawBolide, drawLayers } from './bolide';
 import { crtLine, drawCRT } from './crt';
 import { drawScreen, SITES, TOUR } from './screen';
 import { drawChecklist, drawPatch } from './checklist';
@@ -719,11 +719,13 @@ export class JourneyEngine {
     }
     ctx.globalAlpha = 1;
   }
-  // Segurança: one threat at a time as a real fireball, stopped at the altitude of the layer in focus (bolide.js).
-  // With reduced motion the station is the atmosphere alone.
+  // Segurança: threats as real fireballs (one at a time, or a volley per click), stopped at the altitude of a layer (bolide.js).
+  // The three layers are lines on those arcs, with their names (drawLayers); with reduced motion only the lines stay.
   drawSec(ctx, G, v, dt) {
     ctx.globalAlpha = v;
-    if (!this.reduce) drawBolide(this, ctx, G, v, dt, this.layGeo(G));
+    const Lg = this.layGeo(G);
+    drawLayers(this, ctx, G, v, dt, Lg);
+    if (!this.reduce) drawBolide(this, ctx, G, v, dt, Lg);
     ctx.globalAlpha = 1;
   }
   // ---------------------------------------------------------------- agent station: one agent, one beam to the operation, one conversation at a time

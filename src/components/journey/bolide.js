@@ -10,9 +10,13 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // On an upright phone or tablet the text sits above the sky and the panel at the foot: the whole width is open (the
 // text column spans it, so "right of it" would put every threat past the screen's edge).
 function skyX(E, W, H) {
-  if (!E.isWide(W, H) && !E.isLand(W, H)) return W * (0.16 + Math.random() * 0.68);
+  const [lo, hi] = skyRange(E, W, H);
+  return lo + Math.random() * (hi - lo);
+}
+function skyRange(E, W, H) {
+  if (!E.isWide(W, H) && !E.isLand(W, H)) return [W * 0.16, W * 0.84];
   const lo = Math.max(W * 0.5, ((E.tbR && E.tbR[2]) || 0) + 60);
-  return lo + Math.random() * Math.max(40, W * 0.86 - lo);
+  return [lo, Math.max(lo + 40, W * 0.86)];
 }
 // colour of hot matter cooling down, e from 0 (white-hot) to 1 (dull red)
 function heat(e) {
@@ -83,24 +87,42 @@ export function drawBolide(E, ctx, G, v, dt, L) {
     E.metImg.onload = () => { E.metOk = true; };
     E.metImg.src = '/journey/perseid.webp';
   }
-  const S = E.bo || (E.bo = { wait: 0.8, cur: null, puffs: [], debris: [], frags: [], flashes: [], lights: [], labels: [] });
-  if (!S.cur) {
-    S.wait -= dt;
-    if (S.wait <= 0 || E.protoAt) {
-      const at = E.protoAt;
-      E.protoAt = null;
-      const layer = E.lay;
-      const tx = at ? at.x : skyX(E, W, G.vh);
-      const ty = E.arcY(L, layer, tx);
-      const ang = rnd(0.52, 0.72);
-      const dx = -Math.cos(ang), dy = Math.sin(ang);
-      const d0 = (ty - ((E.hdrH || 64) + 24)) / dy;
-      S.cur = { x: tx - dx * d0, y: ty - dy * d0, dx: dx, dy: dy, layer: layer, user: !!at, type: E.THR[Math.floor(Math.random() * E.THR.length)], tr: [], age: 0, b: 0, lp: null };
+  const S = E.bo || (E.bo = { wait: 0.8, ms: [], q: [], puffs: [], debris: [], frags: [], flashes: [], lights: [], labels: [], rip: [], lastFull: -9 });
+  // a click sends a volley: the visitor's own threat over that point, stopped at the layer in focus, and a few more
+  // around it that the other layers stop (so the whole defence works at once). Clicking again adds more, up to a cap.
+  if (E.protoAt) {
+    const at = E.protoAt;
+    E.protoAt = null;
+    const room = MAXM - S.ms.length - S.q.length;
+    if (room > 0) {
+      const others = [0, 1, 2].filter((i) => i !== E.lay).sort(() => Math.random() - 0.5);
+      const vol = [{ x: at.x, layer: E.lay, d: 0 }];
+      for (let i = 0; i < 2 + (Math.random() < 0.5 ? 1 : 0); i++) {
+        const s = Math.random() < 0.5 ? -1 : 1;
+        const [lo, hi] = skyRange(E, W, G.vh);
+        vol.push({ x: Math.max(lo, Math.min(hi, at.x + s * rnd(70, 220) * (sc < 1 ? 0.7 : 1))), layer: others[i % 2], d: 0.16 + i * rnd(0.16, 0.3) });
+      }
+      vol.slice(0, room).forEach((o) => S.q.push({ x: o.x, layer: o.layer, t: o.d, user: true }));
     }
   }
+  if (!S.ms.length && !S.q.length) {
+    S.wait -= dt;
+    if (S.wait <= 0) S.q.push({ x: skyX(E, W, G.vh), layer: E.lay, t: 0, user: false });
+  }
+  for (let k = S.q.length - 1; k >= 0; k--) {
+    const o = S.q[k];
+    o.t -= dt;
+    if (o.t > 0) continue;
+    S.q.splice(k, 1);
+    const ty = E.arcY(L, o.layer, o.x);
+    const ang = rnd(0.52, 0.72);
+    const dx = -Math.cos(ang), dy = Math.sin(ang);
+    const d0 = (ty - ((E.hdrH || 64) + 24)) / dy;
+    S.ms.push({ x: o.x - dx * d0, y: ty - dy * d0, dx: dx, dy: dy, layer: o.layer, user: o.user, type: E.THR[Math.floor(Math.random() * E.THR.length)], tr: [], age: 0, b: 0, lp: null });
+  }
   const top = 95 * sc;
-  const m = S.cur;
-  if (m) {
+  for (let k = S.ms.length - 1; k >= 0; k--) {
+    const m = S.ms[k];
     const h = Math.hypot(m.x - L.cx, m.y - L.cy) - Rc;
     const dens = cl((top + 25 * sc - h) / (70 * sc));
     m.dens = dens;
@@ -120,11 +142,14 @@ export function drawBolide(E, ctx, G, v, dt, L) {
       const q = rnd(-30, 30);
       S.debris.push({ x: m.x, y: m.y, vx: m.dx * sp * 0.8 - m.dy * q, vy: m.dy * sp * 0.8 + m.dx * q, t: 0, l: rnd(0.25, 0.5), smoke: false });
     }
-    if (Math.hypot(m.x - L.cx, m.y - L.cy) <= L.r[m.layer]) burst(E, S, G, L, m, sc);
+    if (Math.hypot(m.x - L.cx, m.y - L.cy) <= L.r[m.layer]) {
+      S.ms.splice(k, 1);
+      burst(E, S, G, L, m, sc);
+    }
   }
-  // light the event throws on the cloud sea below it
+  // light the events throw on the cloud sea below them
   ctx.globalCompositeOperation = 'lighter';
-  if (m && m.b > 0.25) groundLight(ctx, m.x, E.limbY(G, m.x) + 40 * sc, 150 * sc * m.b, 26 * sc * m.b, [255, 214, 170], 0.16 * m.b);
+  S.ms.forEach((m) => { if (m.b > 0.25) groundLight(ctx, m.x, E.limbY(G, m.x) + 40 * sc, 150 * sc * m.b, 26 * sc * m.b, [255, 214, 170], 0.16 * m.b); });
   for (let k = S.lights.length - 1; k >= 0; k--) {
     const g = S.lights[k];
     g.t += dt;
@@ -146,7 +171,7 @@ export function drawBolide(E, ctx, G, v, dt, L) {
   }
   ctx.globalCompositeOperation = 'lighter';
   // the hot wake (a photographed meteor) and the fireball
-  if (m) {
+  for (const m of S.ms) {
     const f0 = m.tr[0], run = f0 ? Math.hypot(m.x - f0.x, m.y - f0.y) : 0, len = Math.min(run, (40 + 150 * m.b) * sc);
     if (E.metOk && len > 2) {
       ctx.save();
@@ -233,7 +258,12 @@ function burst(E, S, G, L, m, sc) {
   const lay = m.layer, x = m.x, y = m.y, dir = Math.atan2(m.dy, m.dx);
   const ly = E.limbY(G, x);
   const big = lay === 0 ? 1 : lay === 1 ? 0.75 : 0.9;
-  S.flashes.push({ x: x, y: y, t: 0, k: big, full: lay !== 1 });
+  // the flash over the whole sky at most twice a second, so a volley does not strobe
+  const full = lay !== 1 && E.fxClock - S.lastFull > 0.5;
+  if (full) S.lastFull = E.fxClock;
+  S.flashes.push({ x: x, y: y, t: 0, k: big, full: full });
+  // the layer that stopped it lights up from that point along its line (drawLayers)
+  S.rip.push({ x: x, y: y, layer: lay, t: 0 });
   // light on the clouds: wide and soft from high up, tight and strong from close
   S.lights.push({ x: x, y: ly + (lay === 2 ? 22 : 40) * sc, t: 0, k: big, rx: (lay === 0 ? 420 : lay === 1 ? 300 : 260) * sc, ry: (lay === 0 ? 70 : 52) * sc });
   const n = lay === 1 ? 14 : 30;
@@ -255,10 +285,130 @@ function burst(E, S, G, L, m, sc) {
   const km = (Math.hypot(x - L.cx, y - L.cy) - G.Rc) / sc * KM;
   S.hit = { t: 0, x: x, y: y, layer: lay, type: m.type, user: m.user, km: km };
   E.reportStop(m.type, lay, m.user);
-  S.cur = null;
   S.wait = lay === 1 ? 4.6 : 4;
 }
 
+
+// ------------------------------------------------------------------ the layers as lines in the sky
+// The three defence layers are drawn as thin lines on the very arcs where threats are stopped (layGeo), each with its
+// name and what it does. The one in focus is brighter; when a layer stops a threat, the light runs along its line
+// from that point. Drawn under the fireballs and the smoke, and also with reduced motion (then without the runs).
+const MAXM = 12;
+const LINES = [
+  ['Prevenção', 'firewall, acessos e atualizações barram o ataque', 'barra o ataque'],
+  ['Detecção', 'monitoramento 24 horas acha o que passou', 'acha o que passou'],
+  ['Resposta', 'contém o incidente e recupera a operação', 'contém e recupera']
+];
+export function drawLayers(E, ctx, G, v, dt, L) {
+  const W = G.vw, short = G.vh < 700;
+  const fa = E.layA || (E.layA = [1, 0, 0]);
+  for (let i = 0; i < 3; i++) fa[i] = E.reduce ? (i === E.lay ? 1 : 0) : fa[i] + ((i === E.lay ? 1 : 0) - fa[i]) * Math.min(1, dt * 5);
+  // where the labels start: in the open sky right of the text column, or at the left edge when the sky has the
+  // whole width (upright phone or tablet)
+  const side = E.isWide(W, G.vh) || E.isLand(W, G.vh);
+  const lx = side ? Math.max(W * 0.5, ((E.tbR && E.tbR[2]) || 0) + 48) : Math.max(16, W * 0.05);
+  const S = E.bo;
+  ctx.save();
+  ctx.lineCap = 'round';
+  // the three labels say as much as the narrowest one can (clear of the altitude rail): the longer line, the short
+  // one, or the names alone
+  const fs = short ? 9 : 10.5;
+  const nws = LINES.map((ln) => {
+    ctx.font = '600 ' + (fs - 0.5) + 'px ' + E.font;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.4px';
+    const w = ctx.measureText(ln[0].toUpperCase()).width;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    return w;
+  });
+  ctx.font = '400 ' + fs + 'px ' + E.font;
+  const lvl = Math.max(...LINES.map((ln, i) => {
+    const room = W - (side ? E.gutR(W) : 16) - lx - 8 - nws[i] - 10;
+    return [1, 2].findIndex((j) => ctx.measureText(ln[j]).width <= room) + 1 || 3;
+  }));
+  for (let i = 0; i < 3; i++) {
+    const r = L.r[i], f = fa[i];
+    const ya = E.arcY(L, i, 0), yb = E.arcY(L, i, W);
+    const a0 = Math.atan2(ya - L.cy, -L.cx), a1 = Math.atan2(yb - L.cy, W - L.cx);
+    const k = 0.26 + 0.5 * f;
+    // faded at the screen's edges, and almost gone where the arc runs under the text block (on the wide layouts the
+    // arcs climb into its last lines on their way to the middle)
+    const st = [[0, 0], [0.1 * W, k], [0.9 * W, k], [W, 0]];
+    const tr = (E.tbR && E.tbR[2]) || 0, tb = (E.tbB && E.tbB[2]) || 0;
+    if (side && tr > 0 && tb > 0 && tb + 12 > E.arcY(L, i, tr)) {
+      const dy = L.cy - (tb + 12), x0 = dy < r ? L.cx - Math.sqrt(r * r - dy * dy) : 0;
+      st.splice(1, 1, [Math.min(0.1 * W, Math.max(0, x0 - 140)), k], [Math.max(0, x0 - 60), k], [Math.max(0, x0), 0.1 * k], [tr, 0.1 * k], [tr + 60, k]);
+    }
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    let last = 0;
+    st.forEach(([x, a]) => {
+      last = Math.max(last, Math.min(1, x / W));
+      g.addColorStop(last, 'rgba(214,230,255,' + a.toFixed(3) + ')');
+    });
+    // a soft halo under the line in focus, then the line itself
+    ctx.globalCompositeOperation = 'lighter';
+    if (f > 0.02) {
+      ctx.strokeStyle = g;
+      ctx.globalAlpha = v * 0.22 * f;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(L.cx, L.cy, r, a0, a1);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = v;
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(L.cx, L.cy, r, a0, a1);
+    ctx.stroke();
+    // the light of a stop running along the line, both ways from where it happened
+    if (S && S.rip) S.rip.forEach((p) => {
+      if (p.layer !== i) return;
+      const R = (30 + 900 * Math.pow(p.t, 0.7)) * (short ? 0.6 : 1), a = (1 - sm(0.2, 1.6, p.t)) * Math.min(1, p.t / 0.06);
+      if (a < 0.01) return;
+      const rg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+      rg.addColorStop(0, 'rgba(255,236,206,' + (0.25 * a).toFixed(3) + ')');
+      rg.addColorStop(0.86, 'rgba(232,242,255,' + (0.95 * a).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(232,242,255,0)');
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(L.cx, L.cy, r, a0, a1);
+      ctx.stroke();
+    });
+    // the label: a dot on the line, the name and what the layer does, just above it
+    ctx.globalCompositeOperation = 'source-over';
+    const name = LINES[i][0].toUpperCase(), nw = nws[i];
+    const desc = lvl < 3 ? LINES[i][lvl] : '';
+    ctx.font = '400 ' + fs + 'px ' + E.font;
+    const tw = 8 + nw + (desc ? 10 + ctx.measureText(desc).width : 0);
+    const ly = Math.min(E.arcY(L, i, lx), E.arcY(L, i, lx + tw)) - (short ? 4 : 6);
+    const ta = 0.5 + 0.5 * f;
+    ctx.shadowColor = 'rgba(2,6,20,0.7)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * ta).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(lx, E.arcY(L, i, lx), f > 0.5 ? 2.4 : 1.8, 0, 6.283);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '600 ' + (fs - 0.5) + 'px ' + E.font;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.4px';
+    ctx.fillText(name, lx + 8, ly);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    if (desc) {
+      ctx.font = '400 ' + fs + 'px ' + E.font;
+      ctx.fillStyle = 'rgba(232,238,250,' + (0.78 * ta).toFixed(3) + ')';
+      ctx.fillText(desc, lx + 8 + nw + 10, ly);
+    }
+    ctx.shadowBlur = 0;
+  }
+  if (S && S.rip) for (let k = S.rip.length - 1; k >= 0; k--) {
+    S.rip[k].t += dt;
+    if (S.rip[k].t > 1.8) S.rip.splice(k, 1);
+  }
+  ctx.restore();
+  ctx.globalAlpha = v;
+}
 
 // ------------------------------------------------------------------ the card: the threat of the moment, and links
 // The card says in one strong line what is happening and in one quiet line where (altitude from the real scale of
@@ -287,10 +437,17 @@ function link(ctx, x0, y0, x1, y1, a, t) {
 function track(E, S, G, L, sc, dt, ctx) {
   const Rc = G.Rc, now = E.fxClock;
   const kmOf = (x, y) => Math.max(0, (Math.hypot(x - L.cx, y - L.cy) - Rc) / sc * KM);
-  const m = S.cur, hit = S.hit;
+  const ms = S.ms, hit = S.hit;
+  // the lowest threat is the one the card talks about
+  let m = null;
+  ms.forEach((o) => { if (!m || kmOf(o.x, o.y) < kmOf(m.x, m.y)) m = o; });
   if (hit) hit.t += dt;
   let st = 'idle', title = 'Céu limpo', desc = 'Toque ou clique no céu para simular um ataque.';
-  if (m) {
+  if (ms.length > 1) {
+    st = 'on';
+    title = ms.length + ' ameaças em rastreio';
+    desc = 'Cada camada detém a sua. A mais baixa a ' + Math.round(kmOf(m.x, m.y)) + ' km.';
+  } else if (m) {
     const d = m.dens || 0, who = cap(m.type) + (m.user ? ' (seu)' : '');
     st = 'on';
     title = who + (d <= 0.02 ? ' a caminho' : ' em rastreio');
@@ -322,17 +479,18 @@ function track(E, S, G, L, sc, dt, ctx) {
   if (k.length < 2 || k[1] === '') return;
   const ax = +k[0] + 34, ay = +k[1];
   ctx.globalCompositeOperation = 'source-over';
-  if (m && m.age > 0.25) {
-    const a = sm(0.25, 0.7, m.age);
-    link(ctx, ax, ay, m.x, m.y, a, now);
-    if ((m.dens || 0) > 0.02) {
+  ms.forEach((o, i) => {
+    if (o.age <= 0.25) return;
+    const a = sm(0.25, 0.7, o.age);
+    link(ctx, ax + i * 9, ay, o.x, o.y, a, now);
+    if ((o.dens || 0) > 0.02) {
       ctx.strokeStyle = 'rgba(240,246,255,' + (0.75 * a).toFixed(3) + ')';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(m.x, m.y, (13 + 2 * Math.sin(now * 6)) * sc, 0, 6.283);
+      ctx.arc(o.x, o.y, (13 + 2 * Math.sin(now * 6 + i)) * sc, 0, 6.283);
       ctx.stroke();
     }
-  }
-  S.frags.forEach((f, i) => link(ctx, ax + i * 9, ay, f.x, f.y, sm(0, 0.2, f.t), now));
+  });
+  S.frags.forEach((f, i) => link(ctx, ax + (ms.length + i) * 9, ay, f.x, f.y, sm(0, 0.2, f.t), now));
   if (hit && !m && !S.frags.length && hit.t < 1.4) link(ctx, ax, ay, hit.x, hit.y, 1 - sm(0.4, 1.4, hit.t), now);
 }
