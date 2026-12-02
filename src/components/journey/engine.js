@@ -416,6 +416,41 @@ export class JourneyEngine {
   isWide(W, H) {
     return W >= 900 && !(H <= 500 && W > H);
   }
+  // A phone on its side (or any short, wide window): text on the left, the panel or the 3D object on the right.
+  isLand(W, H) {
+    return H <= 500 && W > H;
+  }
+  // The 3D objects (balloon, satellite, Cupola) need WebGL and full motion, on any screen size.
+  can3D() {
+    return !this.reduce && !this.legacy;
+  }
+  // phones and tablets (a screen off the wide layout, or a touch screen): lighter 3D where it is cheap to be
+  small() {
+    try {
+      return !this.isWide(this.state.vw, this.state.vh) || window.matchMedia('(pointer: coarse)').matches;
+    } catch (e) {
+      return false;
+    }
+  }
+  // A 3D scene at trip position q (see ORD) is near when the visitor is one station away from it or at it: it loads
+  // then, so it is ready before it comes into view (also after landing on a station from a link). Not during the
+  // opening nor in the first moments of the page, which belong to the opening and to the stage.
+  near3D(q) {
+    if (this.k < 0 || this.state.intro || performance.now() - (this.mountT || 0) < 1500) return false;
+    return Math.abs(this.POS[this.k] - q) <= 1;
+  }
+  // Where a station's 3D object goes off the wide layout, in viewport px: on an upright screen, under the text block
+  // (and its tabs) down to the altitude pill; on a phone on its side, right of the text column. (Wide screens place
+  // each object on their own: satPlace, sitePlace, cupPlace.)
+  box3D(i, W, H) {
+    if (this.isLand(W, H)) {
+      const x0 = Math.max(W * 0.46, (this.tbR && this.tbR[i]) || 0) + 12;
+      return { x0: x0, x1: W - 12, y0: (this.hdrH || 48) + 6, y1: H - 10 };
+    }
+    const y0 = ((this.tbB && this.tbB[i]) || H * 0.45) + 12;
+    const y1 = (this.pillT || H) - 10;
+    return { x0: 12, x1: W - 12, y0: y0, y1: Math.max(y0 + 140, y1) };
+  }
   // Right gutter of the panels: clear of the altitude rail (≥1400) and, on very wide screens, close to the content
   // column (--mx) instead of drifting to the far edge.
   gutR(W) {
@@ -641,8 +676,9 @@ export class JourneyEngine {
     this.siteFrame(G, dt);
     this.cupFrame(G, dt);
     // the satellite's 3D is loaded while the visitor is at the station before it, so it does not swap in on screen
+    // (or right away, landing on the station from a link)
     const vp = this.vis || [0, 0, 0, 0, 0];
-    if (vp[this.ORD[this.POS[3] - 1]] > 0.3 && this.isWide(G.vw, G.vh) && !this.legacy) this.sat3DLoad();
+    if ((vp[this.ORD[this.POS[3] - 1]] > 0.3 || vp[3] > 0 || this.near3D(this.POS[3])) && this.can3D()) this.sat3DLoad();
     this.satFrame(G, dt);
     const vis = this.vis || [0, 0, 0, 0, 0];
     // (Começar draws nothing here: its sunrise is in the stage's shader)
@@ -699,8 +735,20 @@ export class JourneyEngine {
   // Where the satellite sits and how big: low on the right, turned three-quarters, its panel (the agent's output)
   // under the heading's line. glY is the 3D anchor (the body's centre), px the 3D satellite's span in px.
   satPlace(W, H) {
+    if (!this.isWide(W, H)) return this.satPlace3(W, H);
     const b = this.satSize(W, H), ay = Math.max(H * 0.7, (this.h2B || 0) + b.h * 0.3);
     return { satW: b.w, satH: b.h, ax: W * 0.68, ay: ay, glY: ay - H * 0.14, px: b.w * 1.45 };
+  }
+  // Off the wide layout (only in 3D: without it the card with the conversation stays) the satellite is seen as close
+  // as on a wide screen, centred on its monitor, the agent's terminal: in what the text and the abilities leave free
+  // (box3D), about as wide as on a wide screen (~200 px: crt.js writes ~22 columns, ~13 px type), so the body fills the
+  // width and the wings run off its sides. px is the monitor's width (sat3d.js places the satellite by it: aim).
+  satPlace3(W, H) {
+    const b = this.box3D(3, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0, land = this.isLand(W, H);
+    const mon = Math.max(130, Math.min(250, bw * (land ? 0.42 : 0.56), bh / 1.45));
+    const ax = (b.x0 + b.x1) / 2, ay = (b.y0 + b.y1) / 2;
+    // (satH sets how far it travels coming and going: seen this close, its wings reach well past the screen)
+    return { satW: mon * 4, satH: H * 1.6, ax: ax, ay: ay, glY: ay, px: mon, aim: true };
   }
   // Agent station on wide screens: no card; the satellite (satFrame) and, per prototype, its panel or a console.
   placeAgent(G, W, H, short, tbR, ov) {
@@ -717,7 +765,15 @@ export class JourneyEngine {
     const el = this.sat1;
     if (!el) return;
     const W = G.vw, H = G.vh, T = this.T;
-    let on = this.isWide(W, H) && G.Rc > 0 && T.hs.length > 4;
+    // (off the wide layout, only the 3D satellite: the 2D photo would be too small to read; the card stays instead)
+    let on = (this.isWide(W, H) || (!!this.s3d && this.can3D())) && G.Rc > 0 && T.hs.length > 4;
+    // the card with the conversation steps aside for the 3D satellite (journey.css: off the wide layout, where the
+    // card is in the station's flow; on wide screens it is never shown)
+    const a3 = !!this.s3d;
+    if (a3 !== this.agGone) {
+      this.agGone = a3;
+      if (this.rootEl) this.rootEl.classList.toggle('agent3d', a3);
+    }
     let s = 0;
     if (on) {
       const q = this.POS[3], ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q], b0 = T.he[q], b1 = T.hs[q + 1];
@@ -769,7 +825,7 @@ export class JourneyEngine {
         gl.style.height = H + 'px';
       }
       const crt = drawCRT(this, dt, 1);
-      S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, SP.glY + (y - ay), SP.px);
+      S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, SP.glY + (y - ay), SP.px, SP.aim);
       S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, crt: crt });
       return;
     }
@@ -777,10 +833,10 @@ export class JourneyEngine {
     this.floatSat(G, dt);
     drawCRT(this, dt, 1);
   }
-  // the 3D satellite (three.js, ~150 KB) loads only when the satellite is first on screen, on wide screens with
-  // WebGL and full motion; until it is ready (or if it fails) the 2D photo stays
+  // the 3D satellite (three.js, ~150 KB) loads only when the satellite is first near, with WebGL and full motion;
+  // until it is ready (or if it fails) the 2D photo stays on wide screens, the card everywhere else
   sat3DLoad() {
-    if (this.s3dTried || this.reduce || !this.satGl) return;
+    if (this.s3dTried || !this.can3D() || !this.satGl) return;
     this.s3dTried = true;
     // The screen's texture canvas is made at its final size and painted with the tube's dark: three.js sizes the
     // texture's GPU storage on its first upload, so a canvas that grew afterwards (it used to be sized on the first
@@ -793,11 +849,13 @@ export class JourneyEngine {
     const oc = off.getContext('2d');
     oc.fillStyle = '#030c06';
     oc.fillRect(0, 0, off.width, off.height);
+    // phones and tablets: a lighter shadow map (the sun's shadows are redrawn every frame)
+    const lite = this.small();
     import('./sat3d')
-      .then((m) => m.createSat3D(this.satGl, off))
+      .then((m) => m.createSat3D(this.satGl, off, { shadow: lite ? 1024 : 2048 }))
       .then((o) => {
         if (this.dead) return o.dispose();
-        this.crtCv2d = this.crtCv;
+        if (!this.crtCv2d) this.crtCv2d = this.crtCv;
         this.crtCv = off;
         this.s3d = o;
         if (this.sat1) this.sat1.classList.add('gl');
@@ -808,14 +866,23 @@ export class JourneyEngine {
       });
   }
   // ---------------------------------------------------------------- site station: the balloon (site3d.js, screen.js)
-  // On wide screens with WebGL and full motion, a weather balloon carries a phone whose screen is the live site; like
-  // the satellite it is outside the sections: at its place through the hold, coming up from below as the page
-  // arrives and leaving through the top as it goes on to Segurança (it rises on). Everywhere else (phones, no WebGL,
-  // reduced motion) the card stays, with the live site in its browser window.
+  // With WebGL and full motion, a weather balloon carries a phone whose screen is the live site; like the satellite it
+  // is outside the sections: at its place through the hold, coming up from below as the page arrives and leaving
+  // through the top as it goes on to Segurança (it rises on). Without them (no WebGL, reduced motion) the card stays,
+  // with the live site in its browser window.
+  // Where the phone hangs (its centre at rest, px) and how tall it is. Wide: right of the text column, large enough to
+  // read its screen (about half the screen's height). Elsewhere: low in what the text and the kinds of site leave free
+  // (box3D), so the parachute and the balloon rise above it, the balloon behind the text, under its veil.
+  sitePlace(W, H) {
+    if (this.isWide(W, H)) return { ax: W * 0.68, ay: H * 0.62, ph: Math.max(300, Math.min(480, H * 0.47)) };
+    const b = this.box3D(1, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0, land = this.isLand(W, H);
+    const ph = Math.max(150, Math.min(480, bh * (land ? 0.94 : 0.9), bw * 1.2));
+    return { ax: b.x0 + bw * (land ? 0.36 : 0.4), ay: b.y1 - ph * 0.5, ph: ph };
+  }
   siteFrame(G, dt) {
     const vis = this.vis || [0, 0, 0, 0, 0];
-    const W = G.vw, H = G.vh, T = this.T;
-    let on = !!this.siteW && this.isWide(W, H) && T.hs.length > 4 && !this.reduce && !this.legacy;
+    const W = G.vw, H = G.vh, T = this.T, ok = this.can3D();
+    let on = !!this.siteW && ok && T.hs.length > 4;
     let s = 0;
     if (on) {
       const ys = this.ys, a0 = T.he[0], a1 = T.hs[1], b0 = T.he[1], b1 = T.hs[2];
@@ -823,17 +890,17 @@ export class JourneyEngine {
       else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
       if (s <= -1 || s >= 1) on = false;
     }
-    // the 3D loads with the first look at the station; once it is in, the card is not shown on wide screens even
-    // while the balloon is out of frame (between stations), so the card never flashes in during the passages
+    // the 3D loads with the first look at the station; once it is in, the card is not shown even while the balloon is
+    // out of frame (between stations), so the card never flashes in during the passages
     // (loaded early, while the hero rests, so it is ready to rise into view the first time)
-    if (this.isWide(W, H) && !this.reduce && !this.legacy && (vis[1] > 0 || (vis[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.site3DLoad();
+    if (ok && (vis[1] > 0 || this.near3D(this.POS[1]) || (vis[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.site3DLoad();
     const S3 = on ? this.s3s : null;
     const show = !!S3;
     if (show !== this.siteOn) {
       this.siteOn = show;
       if (this.siteW) this.siteW.style.visibility = show ? 'visible' : 'hidden';
     }
-    const gone = !!this.s3s && this.isWide(W, H);
+    const gone = !!this.s3s && ok;
     if (gone !== this.siteGone) {
       this.siteGone = gone;
       if (this.rootEl) this.rootEl.classList.toggle('site3d', gone);
@@ -875,22 +942,50 @@ export class JourneyEngine {
     this.sitePrevY = this.ys;
     this.siteKick = (this.siteKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.siteKick || 0)) * Math.min(1, dt * 8);
     const scr = drawScreen(this, this.phoneCv, 'm', dt);
-    // (the phone large enough to read its screen: about half the screen's height)
-    S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), W * 0.68, H * 0.62 + travel, Math.max(300, Math.min(480, H * 0.47)));
+    const P = this.sitePlace(W, H);
+    S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.ax, P.ay + travel, P.ph);
     S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.siteKick, scr: scr });
   }
   // ---------------------------------------------------------------- Começar: inside the Cupola (prototype)
-  // On wide screens with WebGL and full motion the camera goes in: the Cupola's frame comes in from beyond the edges of
-  // the screen as the station arrives, the sunrise is seen through its windows, and the project is a flight checklist
-  // floating on a clipboard, with the mission patch on it. The card leaves; its button moves to the text column.
+  // With WebGL and full motion the camera goes in: the Cupola's frame comes in from beyond the edges of the screen as
+  // the station arrives, the sunrise is seen through its windows, and the project is a flight checklist floating on a
+  // clipboard, with the mission patch on it. The card leaves; its button moves to the text column.
+  // Where the central window (centre, radius) and the clipboard (centre, height) go, in px.
+  cupPlace(G, W, H) {
+    if (this.isWide(W, H)) {
+      // the central window is centred near where the sun comes up over the limb (0.9 of the width), so the sunrise is
+      // framed by it; the clipboard floats between the text column and the window, overlapping only its left edge
+      const R = Math.min(H * 0.2, W * 0.13), wx = W * 0.82, wy = Math.min(H * 0.64, this.limbY(G, W * 0.9) - R * 0.05);
+      // (narrower screens: a smaller clipboard, so the window and its sunrise stay in view)
+      const ch = Math.min(H * 0.54, 560, W * 0.36), cw = ch * 0.735;
+      const cx = Math.min(Math.max((this.tbR && this.tbR[4]) || 0, W * 0.4) + 40 + cw / 2, wx - R - cw * 0.3);
+      return { win: { x: wx, y: wy, r: R }, clip: { x: cx, y: H * 0.5, h: ch } };
+    }
+    // Elsewhere, in what the text, the steps and the button leave free (box3D): the window on the right, over the
+    // sunrise, the clipboard on the left overlapping its edge. The limb is taken at the station's own pose (not the
+    // camera's of this frame), so the window does not slide, and the frame is not rebuilt, while the camera arrives.
+    const b = this.box3D(4, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+    const R = Math.max(36, Math.min(bw * 0.21, bh * 0.27, 120));
+    const T = this.T, q = this.POS[4], key = W + '|' + H + '|' + (T.hs[q] | 0);
+    if (this.cupLimbK !== key) {
+      this.cupLimbK = key;
+      const y = T.hs[q] + 1, G4 = this.geo(this.pose(y), y), dx = W * 0.4;
+      this.cupLimb = G4.apex + (G4.Rc > 0 ? G4.Rc - Math.sqrt(Math.max(G4.Rc * G4.Rc - dx * dx, 0)) : 0);
+    }
+    const wx = b.x1 - Math.max(R * 1.05, bw * 0.17);
+    const wy = Math.max(b.y0 + R * 1.1, Math.min(b.y1 - R * 1.1, this.cupLimb - R * 0.05));
+    // (a little short of the box: it floats, tilted, and drifts up as it arrives)
+    const ch = Math.max(150, Math.min(bh * 0.9, 560, (bw * 0.66) / 0.735)), cw = ch * 0.735;
+    return { win: { x: wx, y: wy, r: R }, clip: { x: b.x0 + cw / 2 + bw * 0.02, y: (b.y0 + b.y1) / 2, h: ch } };
+  }
   cupFrame(G, dt) {
     if (this.comecarV !== 'cupula') return;
     const vis = this.vis || [0, 0, 0, 0, 0];
     const W = G.vw, H = G.vh, T = this.T;
-    const ok = !!this.cupW && this.isWide(W, H) && T.hs.length > 4 && !this.reduce && !this.legacy;
+    const ok = !!this.cupW && this.can3D() && T.hs.length > 4;
     // loaded while the visitor is still at the satellite, so it is ready when they arrive
     const q = this.POS[4];
-    if (ok && (vis[this.ORD[q - 1]] > 0.3 || vis[4] > 0)) this.cup3DLoad();
+    if (ok && (vis[this.ORD[q - 1]] > 0.3 || vis[4] > 0 || this.near3D(q))) this.cup3DLoad();
     const ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q];
     const enter = ok ? (ys >= a1 ? 1 : Math.max(0, (ys - a0) / Math.max(1, a1 - a0))) : 0;
     const C3 = enter > 0 ? this.c3d : null, show = !!C3;
@@ -918,15 +1013,8 @@ export class JourneyEngine {
     this.cupPrevY = this.ys;
     this.cupKick = (this.cupKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.cupKick || 0)) * Math.min(1, dt * 8);
     const page = drawChecklist(this, this.pageCv, dt), patch = drawPatch(this, this.patchCv);
-    // the window on the right, its central glass over the sunrise (the sun rises at 0.9 of the width); the clipboard
-    // between the text column and the window
-    // the central window is centred near where the sun comes up over the limb (0.9 of the width), so the sunrise is
-    // framed by it; the clipboard floats between the text column and the window, overlapping only its left edge
-    const R = Math.min(H * 0.2, W * 0.13), wx = W * 0.82, wy = Math.min(H * 0.64, this.limbY(G, W * 0.9) - R * 0.05);
-    // (narrower screens: a smaller clipboard, so the window and its sunrise stay in view)
-    const ch = Math.min(H * 0.54, 560, W * 0.36), cw = ch * 0.735;
-    const cx = Math.min(Math.max((this.tbR && this.tbR[4]) || 0, W * 0.4) + 40 + cw / 2, wx - R - cw * 0.3);
-    this.c3d.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), { x: wx, y: wy, r: R }, { x: cx, y: H * 0.5, h: ch }, enter);
+    const P = this.cupPlace(G, W, H);
+    this.c3d.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.win, P.clip, enter);
     const pen = this.pageCv._st && this.pageCv._st.pen;
     this.c3d.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.cupKick, dawn: this.dawn, page: page, patch: patch, pen: pen });
   }
@@ -1350,6 +1438,9 @@ export class JourneyEngine {
     this.h2B = h2 ? tb3.offsetTop + h2.offsetTop + h2.offsetHeight : 0;
     const h = this.rootEl && this.rootEl.querySelector('.hdr');
     this.hdrH = h ? h.offsetHeight : 64;
+    // the altitude pill at the foot (phones): the 3D objects stay above it (box3D); hidden, it leaves the foot free
+    const pl = this.pillEl;
+    this.pillT = pl && pl.offsetParent ? pl.offsetTop : 0;
     // each station's "também…" strip at the foot: panels placed by the engine stop above it
     this.alsoR = secs.map((s) => {
       const a = s && s.querySelector('.also');
@@ -1358,7 +1449,7 @@ export class JourneyEngine {
     [this.p1, this.p2, this.p3, this.p4].forEach((p) => { if (p) p._pk = null; });
     if (!this.ro && window.ResizeObserver && this.rootEl) {
       this.ro = new ResizeObserver(() => this.afterLayout());
-      Array.from(this.rootEl.querySelectorAll('.tb,.hdr')).forEach((el) => this.ro.observe(el));
+      Array.from(this.rootEl.querySelectorAll('.tb,.hdr,.pill')).forEach((el) => this.ro.observe(el));
     }
   }
   onScroll = (e) => {

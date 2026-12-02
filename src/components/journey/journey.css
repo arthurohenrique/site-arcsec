@@ -548,3 +548,34 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .wi li{padding:5px 2px}
 .pcta{margin-top:6px}
 }
+
+/* ---------------------------------------------------------------- 3D no celular e no tablet em pé
+   Com WebGL e movimento completo, o balão, o satélite e a Cúpula também entram fora da tela larga, no lugar do card:
+   o texto e as abas ficam em cima (no celular deitado, à esquerda) e o objeto ocupa o que sobra da estação (engine.js
+   box3D). Sem o 3D (sem WebGL, movimento reduzido) os cards continuam como estão. */
+@media (max-width: 899px), (max-height: 500px) and (orientation: landscape){
+/* Site: os tipos de site voltam à coluna do texto, em grade, e o card sai para o balão */
+.v2.site3d .tylist{display:grid}
+.v2.site3d .tylist .tk.on b{color:#0b0f21}
+.v2.site3d .p1{display:none}
+/* Agente: o satélite só em 3D (a foto 2D ficaria pequena demais); o card com a conversa sai para ele */
+.satw.gl{display:block}
+.v2.agent3d .p3{display:none}
+/* Começar: a Cúpula; o botão já vem para a coluna do texto (.s4cta) */
+.v2.cupola .p4{display:none}
+}
+/* em pé, o balão sobe por trás do título: um véu escuro e suave atrás do texto o mantém legível sobre o látex claro */
+@media (max-width: 899px) and (orientation: portrait){
+.v2.site3d .s1 .tb::before{content:'';position:absolute;left:-16px;right:-16px;top:-96px;bottom:-36px;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,6,18,0.5) 0%,rgba(3,6,18,0.4) 62%,rgba(3,6,18,0) 100%)}
+}
+/* celular baixo ou deitado na Cúpula: o atalho secundário "ou fale antes com o nosso agente" sai e devolve a altura à
+   prancheta (deitado, a coluna do texto não caberia na tela); o botão principal fica */
+@media (max-width: 899px) and (max-height: 760px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape){
+.v2.cupola .s4cta .lnk{display:none}
+}
+/* celular pequeno deitado (SE, 667 px): a coluna do texto tem ~270 px e "Implementação" não cabia na sua aba; os
+   números das abas saem (os ícones dos tipos de site ficam) */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 740px){
+.tk:not(.tyr) b{display:none}
+}

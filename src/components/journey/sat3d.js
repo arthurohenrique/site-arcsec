@@ -145,7 +145,9 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-export async function createSat3D(canvas, crtCanvas) {
+// opts.shadow: the sun's shadow map size (phones and tablets: 1024; it is redrawn every frame)
+export async function createSat3D(canvas, crtCanvas, opts) {
+  const O = opts || {};
   const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -193,7 +195,7 @@ export async function createSat3D(canvas, crtCanvas) {
   const SUN = new THREE.Vector3(-6, 5, 7).normalize();
   const sun = new THREE.DirectionalLight(0xfff4e2, 3.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(O.shadow || 2048, O.shadow || 2048);
   sun.shadow.radius = 3;
   scene.add(sun);
   scene.add(new THREE.HemisphereLight(0x0a1226, 0x3d6fb8, 0.55));
@@ -427,11 +429,18 @@ export async function createSat3D(canvas, crtCanvas) {
   const att = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
   const K = 1.6, C = 2 * Math.sqrt(K) * 0.7;
   const BASE = { x: 0.16, y: -0.42, z: 0.03 };
-  let t = 0, W = 1, H = 1, DPR = 0, ax = 0.5, ay = 0.5, pxW = 1;
+  let t = 0, W = 1, H = 1, DPR = 0, ax = 0.5, ay = 0.5, pxW = 1, aim = false;
+  // the monitor's glass on the model (from its centre) and its width: on small screens the satellite is placed by it
+  // (setSize with aim), so the agent's terminal is where the layout wants it and as wide as it asks, whatever the
+  // perspective does to a satellite seen this close
+  const MC = new THREE.Vector3(panel.position.x, panel.position.y + sy, panel.position.z + hd), MW = pw * Math.cos(BASE.y);
+  const mcw = new THREE.Vector3();
 
   return {
     span: span,
-    setSize(w, h, dpr, anchorX, anchorY, widthPx) {
+    // anchorX, anchorY: where the model's centre goes, widthPx: its wingspan on screen; or, with aimMonitor, where the
+    // monitor's glass is centred and how wide it looks
+    setSize(w, h, dpr, anchorX, anchorY, widthPx, aimMonitor) {
       // (the ratio too: a window dragged to a screen with another density keeps its CSS size)
       if (w !== W || h !== H || dpr !== DPR) {
         W = w; H = h; DPR = dpr;
@@ -440,7 +449,7 @@ export async function createSat3D(canvas, crtCanvas) {
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
       }
-      ax = anchorX; ay = anchorY; pxW = widthPx;
+      ax = anchorX; ay = anchorY; pxW = widthPx; aim = !!aimMonitor;
     },
     // input: mx, my in -1..1 (pointer), kick: scroll velocity in screens per second
     frame(dt, input) {
@@ -456,14 +465,21 @@ export async function createSat3D(canvas, crtCanvas) {
       att.vz += (-K * (att.z - tz) - C * att.vz) * dt;
       att.x += att.vx * dt; att.y += att.vy * dt; att.z += att.vz * dt;
       root.rotation.set(att.x, att.y, att.z);
-      // place it: the wingspan covers widthPx on screen, centred on (ax, ay) in canvas pixels
-      const fov = (camera.fov * Math.PI) / 180;
-      const dist = (H / 2) / Math.tan(fov / 2) * (span / pxW);
+      const fov = (camera.fov * Math.PI) / 180, tf = Math.tan(fov / 2);
       camera.position.set(0, 0, 0);
       camera.lookAt(0, 0, -1);
       const nx = (ax / W) * 2 - 1, ny = -((ay / H) * 2 - 1);
-      const halfH = Math.tan(fov / 2) * dist, halfW = halfH * camera.aspect;
-      root.position.set(nx * halfW, ny * halfH, -dist);
+      if (aim) {
+        // the monitor's glass at the depth where it is pxW wide, centred on (ax, ay); the satellite turns round it
+        mcw.copy(MC).applyEuler(root.rotation);
+        const dm = (MW * (H / 2)) / tf / pxW;
+        root.position.set(nx * tf * camera.aspect * dm - mcw.x, ny * tf * dm - mcw.y, -dm - mcw.z);
+      } else {
+        // place it: the wingspan covers widthPx on screen, centred on (ax, ay) in canvas pixels
+        const dist = (H / 2) / tf * (span / pxW);
+        const halfH = tf * dist, halfW = halfH * camera.aspect;
+        root.position.set(nx * halfW, ny * halfH, -dist);
+      }
       // a slow bob in orbit
       root.position.x += wander(t + 60, 0.11, 0.043, 0.2) * span * 0.0015;
       root.position.y += wander(t + 80, 0.09, 0.037, 0.19) * span * 0.0012;

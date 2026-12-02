@@ -7,7 +7,10 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 // open sky to the right of the text column. The bursts happen above the limb, so they may also be over the panel,
 // which hangs below it; only its light on the clouds goes behind the panel.
-function skyX(E, W) {
+// On an upright phone or tablet the text sits above the sky and the panel at the foot: the whole width is open (the
+// text column spans it, so "right of it" would put every threat past the screen's edge).
+function skyX(E, W, H) {
+  if (!E.isWide(W, H) && !E.isLand(W, H)) return W * (0.16 + Math.random() * 0.68);
   const lo = Math.max(W * 0.5, ((E.tbR && E.tbR[2]) || 0) + 60);
   return lo + Math.random() * Math.max(40, W * 0.86 - lo);
 }
@@ -87,7 +90,7 @@ export function drawBolide(E, ctx, G, v, dt, L) {
       const at = E.protoAt;
       E.protoAt = null;
       const layer = E.lay;
-      const tx = at ? at.x : skyX(E, W);
+      const tx = at ? at.x : skyX(E, W, G.vh);
       const ty = E.arcY(L, layer, tx);
       const ang = rnd(0.52, 0.72);
       const dx = -Math.cos(ang), dy = Math.sin(ang);
