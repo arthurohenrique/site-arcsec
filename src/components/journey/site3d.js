@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { canvasFeed, prewarm } from './gl3d';
 
 // gentle value noise in time: sum of slow sines with incommensurate rates (never visibly loops)
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
@@ -140,9 +141,9 @@ export async function createBalloon(canvas, phoneCanvas) {
   const bandG = new THREE.ExtrudeGeometry(rrShape(PW - 2 * BV, PH - 2 * BV, PR - BV), { depth: PD - 2 * BV, bevelEnabled: true, bevelThickness: BV, bevelSize: BV, bevelSegments: 6, curveSegments: 20 });
   bandG.translate(0, 0, -(PD - 2 * BV) / 2);
   phone.add(new THREE.Mesh(bandG, titanium));
-  const tex = new THREE.CanvasTexture(phoneCanvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  // the live site, redrawn up to 30 times a second: fed through RGBA8 (gl3d.js)
+  const feed = canvasFeed(S.renderer, phoneCanvas, { mip: true, aniso: 8 });
+  const tex = feed.texture;
   // the screen keeps the page's 390 x 844; the black border round it is thin and even
   const sh = PH - 0.032, sw = sh * (390 / 844);
   const front = new THREE.Mesh(roundRectGeo(PW - 0.008, PH - 0.008, PR - 0.004), new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.18 }));
@@ -341,7 +342,7 @@ export async function createBalloon(canvas, phoneCanvas) {
   const sw2 = { x: 0, z: 0, vx: 0, vz: 0, yaw: -0.3, vyaw: 0 };   // phone: swing angles, turn on the line
   const wob = { e: 0, v: 0 }, gust = new THREE.Vector3(), dir = new THREE.Vector3(), prevV = new THREE.Vector3();
   let t = 0, ax = 0, ay = 0, pxH = 260, spin = 0, spinV = 0.05;
-  return {
+  const api = {
     setSize(w, h, dpr, anchorX, anchorY, phonePx) {
       S.size(w, h, dpr);
       ax = anchorX;
@@ -406,13 +407,19 @@ export async function createBalloon(canvas, phoneCanvas) {
       const dist = 1 / S.unit(1) / (pxH / B.ps);
       const p = S.at(ax, ay, dist);
       base.position.set(p.x + piv.p.x, p.y + 0.56 * B.ps + B.lh + piv.p.y, p.z + piv.p.z);
-      if (input.scr) tex.needsUpdate = true;
+      if (input.scr) feed.update();
       S.renderer.render(scene, S.camera);
       return null;
     },
     dispose() {
       S.dispose();
-      tex.dispose();
+      feed.dispose();
     }
   };
+  // ready before it is first seen (gl3d.js), drawn once at a provisional size into the hidden canvas
+  await prewarm(S.renderer, scene, S.camera, [feed], () => {
+    api.setSize(360, 360, 1, 180, 240, 200);
+    api.frame(0, { mx: 0, my: 0, kick: 0, scr: true });
+  });
+  return api;
 }

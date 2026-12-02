@@ -1,7 +1,7 @@
 // Tela viva da estação Site: o site do tipo em foco desenhado num canvas como uma página de verdade. Ela carrega em
 // etapas (o layout primeiro, depois textos e fotos), rola até o botão principal, recebe um toque e mostra a resposta.
-// Serve à tela do celular do balão (modo 'm', retrato, com barra de status e de endereço) e à janela do navegador do
-// card (modo 'd', paisagem). As empresas são as mesmas dos depoimentos de exemplo; textos, preços e números são
+// Serve à tela do celular do balão (modo 'm', retrato, com barra de status e de endereço). Os modos 'c' e 'd' eram da
+// janela de navegador do antigo card da estação, que saiu: hoje ninguém os chama. As empresas são as mesmas dos depoimentos de exemplo; textos, preços e números são
 // fictícios, e a barra de endereço leva o rótulo "simulação". As "fotos" são ilustrações desenhadas aqui (sem asset).
 // O motor chama drawScreen() a cada quadro em que a tela aparece; ela redesenha a no máximo 30 quadros por segundo.
 

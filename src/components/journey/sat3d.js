@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { canvasFeed, prewarm } from './gl3d';
 
 // gentle value noise in time: sum of slow sines with incommensurate rates (never visibly loops)
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
@@ -349,11 +350,9 @@ export async function createSat3D(canvas, crtCanvas, opts) {
   bezel.position.set(0, sy, hd);
   panel.add(bezel);
   // the display and its glass
-  const screenTex = new THREE.CanvasTexture(crtCanvas);
-  screenTex.colorSpace = THREE.SRGBColorSpace;
-  // seen at about its own size: no mipmaps to rebuild on every upload
-  screenTex.generateMipmaps = false;
-  screenTex.minFilter = THREE.LinearFilter;
+  // seen at about its own size: no mipmaps to rebuild on every upload; fed through RGBA8 (gl3d.js)
+  const crtFeed = canvasFeed(renderer, crtCanvas, { mip: false });
+  const screenTex = crtFeed.texture;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
   screen.position.set(0, sy, hd + 0.001);
   panel.add(screen);
@@ -435,8 +434,16 @@ export async function createSat3D(canvas, crtCanvas, opts) {
   // perspective does to a satellite seen this close
   const MC = new THREE.Vector3(panel.position.x, panel.position.y + sy, panel.position.z + hd), MW = pw * Math.cos(BASE.y);
   const mcw = new THREE.Vector3();
+  // The sun's shadows are redrawn only when the satellite has moved or turned enough to show it: a quarter of a shadow
+  // texel at the tips of the wings (the light moves with the satellite, so only its own motion changes the shadows).
+  // Floating at rest it turns a few thousandths of a radian a second: the 189k-triangle depth pass then runs a few
+  // times a second instead of every frame; while it travels with the scroll it still runs every frame.
+  renderer.shadowMap.autoUpdate = false;
+  const shTexel = (sc.right - sc.left) / sun.shadow.mapSize.x;
+  const shP = new THREE.Vector3(), shQ = new THREE.Quaternion();
+  let shOk = false;
 
-  return {
+  const api = {
     span: span,
     // anchorX, anchorY: where the model's centre goes, widthPx: its wingspan on screen; or, with aimMonitor, where the
     // monitor's glass is centred and how wide it looks
@@ -487,11 +494,24 @@ export async function createSat3D(canvas, crtCanvas, opts) {
       // the activity LED blinks while the agent works
       leds[0].material.emissiveIntensity = Math.floor(t * 2.4) % 2 ? 1.9 : 0.3;
       // the terminal redraws at most 30 times a second: upload it only when it changed
-      if (input.crt !== false) screenTex.needsUpdate = true;
+      if (input.crt !== false) crtFeed.update();
+      if (!shOk || root.position.distanceTo(shP) > shTexel * 0.25 || root.quaternion.angleTo(shQ) > (shTexel * 0.25) / (span * 0.5)) {
+        shP.copy(root.position);
+        shQ.copy(root.quaternion);
+        shOk = true;
+        renderer.shadowMap.needsUpdate = true;
+      }
       renderer.render(scene, camera);
     },
     dispose() {
+      crtFeed.dispose();
       free();
     }
   };
+  // ready before it is first seen (gl3d.js), drawn once at a provisional size into the hidden canvas
+  await prewarm(renderer, scene, camera, [crtFeed], () => {
+    api.setSize(360, 360, 1, 180, 180, 300, false);
+    api.frame(0, { mx: 0, my: 0, kick: 0, crt: true });
+  });
+  return api;
 }

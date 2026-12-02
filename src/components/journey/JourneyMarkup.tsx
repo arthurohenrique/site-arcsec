@@ -27,18 +27,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
           <canvas ref={r("cvRef")} className="cv" style={{ opacity: v.cvO }}></canvas>
           <canvas ref={r("fxRef")} className="fx"></canvas>
           <svg ref={r("ovRef")} className="ov" fill="none">
-            <g data-g="1">
-              <path data-p="u" stroke="rgba(4,7,18,0.5)" strokeWidth="4"></path>
-              <path data-p="l" stroke="rgba(240,245,255,0.9)" strokeWidth="1.4"></path>
-              <circle data-p="halo" r="11" fill="rgba(225,236,255,0.18)"></circle>
-              <circle data-p="ring" r="6.5" fill="#0b0f21" stroke="#ffffff" strokeWidth="1.6"></circle>
-              <circle data-p="dot" r="2.6" fill="#ffffff"></circle>
-              <circle data-p="end" r="3" fill="#ffffff"></circle>
-              <g data-p="lab">
-                <rect x="0" y="-11" width="124" height="22" rx="11" fill="rgba(5,8,20,0.75)" stroke="rgba(255,255,255,0.2)"></rect>
-                <text className="lt" x="9" y="4">SEU SITE, NO AR</text>
-              </g>
-            </g>
             <g data-g="2">
               <path data-p="u" stroke="rgba(4,7,18,0.5)" strokeWidth="4"></path>
               <path data-p="l" stroke="rgba(240,245,255,0.9)" strokeWidth="1.4"></path>
@@ -168,46 +156,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <h2 id="t1" className="h2">Seu site, sob medida e no ar.</h2>
               <p className="pp">Rápido em qualquer tela, fácil de achar no Google e pronto para virar contato. Escolha um tipo e veja o seu tomar forma.</p>
               <SiteTypeList />
-            </div>
-            <div ref={r("p1Ref")} className="panel p1 brw">
-              <div className="seg" role="tablist" aria-label="Tipos de site">
-                <button type="button" role="tab" className="ty on" data-ty="0" aria-selected="true">Institucional</button>
-                <button type="button" role="tab" className="ty" data-ty="1" aria-selected="false">Loja virtual</button>
-                <button type="button" role="tab" className="ty" data-ty="2" aria-selected="false">Plataforma</button>
-                <button type="button" role="tab" className="ty" data-ty="3" aria-selected="false">Landing page</button>
-              </div>
-              <div className="bwin" aria-hidden="true">
-                <div className="bbar">
-                  <i></i>
-                  <i></i>
-                  <i></i>
-                  <span className="url">duartelins.com.br · simulação</span>
-                </div>
-                <div className="bview">
-                  {/* o site do tipo em foco, vivo (screen.js; o motor troca o endereço acima) */}
-                  <canvas ref={r("scrRef")} className="scr-cv"></canvas>
-                </div>
-              </div>
-              <ul className="feats">
-                <li>
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="5 12.5 10 17 19 7.5"></polyline>
-                  </svg>
-                  <span data-f="0">Carrega rápido em qualquer tela</span>
-                </li>
-                <li>
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="5 12.5 10 17 19 7.5"></polyline>
-                  </svg>
-                  <span data-f="1">Pronto para aparecer no Google</span>
-                </li>
-                <li>
-                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="5 12.5 10 17 19 7.5"></polyline>
-                  </svg>
-                  <span data-f="2">Contato direto pelo WhatsApp</span>
-                </li>
-              </ul>
             </div>
             <div className="also">
               <span className="al">Também na nuvem</span>

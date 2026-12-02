@@ -74,7 +74,7 @@ const TYPES = [
   },
 ];
 
-// Os tipos de site saem das abas do painel e ocupam a coluna do texto (no celular, as abas do painel voltam).
+// Os tipos de site, na coluna do texto; o site do tipo em foco aparece na tela do celular do balão (screen.js).
 // O motor marca o item ativo (setType percorre a estação inteira); o React só desenha.
 export function SiteTypeList() {
   return (

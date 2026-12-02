@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { canvasFeed, prewarm } from './gl3d';
 
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
 const FOV = 40;
@@ -48,6 +49,8 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
   // dark painted aluminium: the text column sits over it and must stay readable
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x3f444c, roughness: 0.55, metalness: 0.4 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a0c10, roughness: 0.05, metalness: 1, transparent: true, opacity: 0.12, depthWrite: false });
+  // (one material for the handrail, not a new one each time the frame is rebuilt)
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x5d7fa8, roughness: 0.45, metalness: 0.2 });
   const frame = new THREE.Group();
   scene.add(frame);
   let built = '';
@@ -104,7 +107,7 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
       frame.add(g);
     });
     // a handrail under the window, as on every ISS module
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.035, R * 0.035, R * 1.6, 16), new THREE.MeshStandardMaterial({ color: 0x5d7fa8, roughness: 0.45, metalness: 0.2 }));
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.035, R * 0.035, R * 1.6, 16), railMat);
     rail.rotation.z = Math.PI / 2;
     rail.position.set(c.x, c.y - ro - R * 0.25, R * 0.12);
     frame.add(rail);
@@ -117,9 +120,9 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
   }
 
   // ---- the clipboard: board, sheet (the checklist), clip, the patch on velcro, a pen on a cord
-  const pageTex = new THREE.CanvasTexture(pageCanvas);
-  pageTex.colorSpace = THREE.SRGBColorSpace;
-  pageTex.anisotropy = 8;
+  // (the page is rewritten while the pen writes: fed through RGBA8, see gl3d.js; the patch changes once in a while)
+  const pageFeed = canvasFeed(renderer, pageCanvas, { mip: true, aniso: 8 });
+  const pageTex = pageFeed.texture;
   const patchTex = new THREE.CanvasTexture(patchCanvas);
   patchTex.colorSpace = THREE.SRGBColorSpace;
   patchTex.anisotropy = 8;
@@ -226,7 +229,7 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
       pf.spin.set((Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 3.5);
     }
   };
-  return {
+  const api = {
     // type: 'hover' | 'down' | 'move' | 'up'; x, y in canvas px; touch: a tap (no drag); vx, vy: pointer speed (px/s)
     pointer(type, x, y, touch, vx, vy) {
       if (type === 'move' || type === 'up') {
@@ -460,7 +463,7 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
         pos.setXYZ(i, tmp.x, tmp.y, tmp.z);
       }
       pos.needsUpdate = true;
-      if (input.page) pageTex.needsUpdate = true;
+      if (input.page) pageFeed.update();
       if (input.patch) patchTex.needsUpdate = true;
       renderer.render(scene, camera);
     },
@@ -472,10 +475,17 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
           m.dispose();
         });
       });
+      pageFeed.dispose();
       envRT.dispose();
       room.dispose();
       pmrem.dispose();
       renderer.dispose();
     }
   };
+  // ready before it is first seen (gl3d.js): the frame is built for a provisional layout so its materials compile too
+  const W0 = 480, H0 = 480, win0 = { x: 340, y: 230, r: 70 }, clip0 = { x: 150, y: 240, h: 260 };
+  api.setSize(W0, H0, 1, win0, clip0, 1);
+  buildFrame(W0, H0, win0.x, win0.y, win0.r);
+  await prewarm(renderer, scene, camera, [pageFeed], () => api.frame(0, { mx: 0, my: 0, kick: 0, dawn: 0, page: true, patch: true, pen: null }));
+  return api;
 }

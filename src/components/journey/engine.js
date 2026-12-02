@@ -7,7 +7,7 @@ import { STAGE_FS } from './shader';
 import { STAGE_SPR, STAGE_INST } from './tables';
 import { drawBolide, drawLayers } from './bolide';
 import { crtLine, drawCRT } from './crt';
-import { drawScreen, SITES, TOUR } from './screen';
+import { drawScreen, TOUR } from './screen';
 import { drawChecklist, drawPatch } from './checklist';
 
 export class JourneyEngine {
@@ -262,7 +262,6 @@ export class JourneyEngine {
   s2Ref = (el) => { this.s2 = el; };
   s3Ref = (el) => { this.s3 = el; };
   s4Ref = (el) => { this.s4 = el; };
-  p1Ref = (el) => { this.p1 = el; };
   p2Ref = (el) => { this.p2 = el; };
   p3Ref = (el) => { this.p3 = el; };
   p4Ref = (el) => { this.p4 = el; };
@@ -287,16 +286,6 @@ export class JourneyEngine {
   cupWRef = (el) => { this.cupW = el; };
   cupGlRef = (el) => { this.cupGl = el; };
   siteGlRef = (el) => { this.siteGl = el; };
-  // the card's screen: its size is watched, not read every frame (a read after the frame's style writes forces layout)
-  scrRef = (el) => {
-    this.scrCv = el;
-    if (this.scrRO) this.scrRO.disconnect();
-    this.scrRO = null;
-    if (el && typeof ResizeObserver === 'function') {
-      this.scrRO = new ResizeObserver(() => { this.scrWH = [el.clientWidth, el.clientHeight]; });
-      this.scrRO.observe(el);
-    }
-  };
   railRef = (el) => { this.railEl = el; };
   pillRef = (el) => { this.pillEl = el; };
   heroLogoRef = (el) => { this.heroLogoEl = el; };
@@ -456,10 +445,6 @@ export class JourneyEngine {
   gutR(W) {
     return W >= 1400 ? Math.max(190, Math.max(32, W / 2 - 608) - 160) : 24;
   }
-  hub(G) {
-    const x = G.vw / 2 + 609.5 * G.s - G.drift * (0.3 + 0.7 * 0.838);
-    return { x: x, y: this.limbY(G, x) + (575 + 669.5 * G.s - G.apex0) / G.c };
-  }
 
   // ---------------------------------------------------------------- scene (content follows the camera)
   setO(el, v) {
@@ -502,7 +487,6 @@ export class JourneyEngine {
       o.end.setAttribute('cx', f(x1));
       o.end.setAttribute('cy', f(y1));
     }
-    if (o.lab) o.lab.setAttribute('transform', 'translate(' + f(x0 + 18) + ' ' + f(y0) + ')');
   }
   // Warm-up (see warmQ): once the stage is settled and the scroll has rested for a second, each station that is
   // not on screen is drawn for 6 frames, one after the other; it pauses while the visitor scrolls.
@@ -557,15 +541,7 @@ export class JourneyEngine {
     const wide = this.isWide(W, H), short = H < 700, ov = this.ovP || {}, gut = this.gutR(W);
     const tbR = this.tbR || [0, 0, 0, 0, 0];
     if (wide) {
-      // 1 · Site: the panel grows out of the cloud node ("seu site, no ar")
-      if (vis[1] > 0.001) {
-        const hb = this.hub(G), nx = hb.x, ny = hb.y - 10;
-        const pw = (this.p1 && this.p1.offsetWidth) || 420;
-        const left = Math.max(tbR[1] + 24, Math.min(nx - 302, W - pw - gut));
-        const pb = ny - (short ? 90 : 100);
-        this.place(this.p1, left, null, H - pb);
-        this.leader(ov['1'], nx, ny, Math.max(left + 16, Math.min(left + pw - 16, nx - 50)), pb);
-      }
+      // (1 · Site has no panel: the balloon's phone shows the site, siteFrame)
       // 2 · Cibersegurança: the sky belongs to the threats, so the panel sits on the planet, under the rim, and its
       // leader climbs to the defence layer in focus. Only when the screen is too short for that does it ride up over
       // the layers (never past the bottom edge).
@@ -590,16 +566,14 @@ export class JourneyEngine {
         this.place(p, pl, Math.max((this.hdrH || 64) + 10, Math.min(H * 0.22, this.limbY(G, pl) - 24 - ph)), null);
       }
     } else {
-      this.unplace(this.p1);
       this.unplace(this.p2);
       this.unplace(this.p3);
       this.unplace(this.p4);
       this.ag = null;
     }
     // the Segurança leader gives way to the card's tracking lines while a threat is followed (bolide.js)
-    // (the agent's screen sits on the satellite itself, so station 3 has no leader)
     // (the agent's screen sits on the satellite itself and the site's on the balloon's phone: no leader for them)
-    for (let i = 1; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 && !(i === 1 && this.siteGone) ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
+    for (let i = 2; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
     // HUD
     const k = O[S.hold ? S.i : S.t < 0.5 ? S.i : S.j];
     if (k !== this.k) {
@@ -678,7 +652,7 @@ export class JourneyEngine {
     // the satellite's 3D is loaded while the visitor is at the station before it, so it does not swap in on screen
     // (or right away, landing on the station from a link)
     const vp = this.vis || [0, 0, 0, 0, 0];
-    if ((vp[this.ORD[this.POS[3] - 1]] > 0.3 || vp[3] > 0 || this.near3D(this.POS[3])) && this.can3D()) this.sat3DLoad();
+    if ((vp[this.ORD[this.POS[3] - 1]] > 0.3 || vp[3] > 0 || this.near3D(this.POS[3])) && this.can3D()) this.sat3DLoad(vp[3] > 0);
     this.satFrame(G, dt);
     const vis = this.vis || [0, 0, 0, 0, 0];
     // (Começar draws nothing here: its sunrise is in the stage's shader)
@@ -789,6 +763,8 @@ export class JourneyEngine {
       this.satOn = false;
       // (no stale position: coming back later must not read as a violent push)
       this.satPrevY = null;
+      // (shown again, its first 3D frame is always drawn)
+      this.s3dK = null;
       return;
     }
     if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
@@ -812,7 +788,7 @@ export class JourneyEngine {
     const v = this.satPrevY == null ? 0 : (this.ys - this.satPrevY) / Math.max(dt, 1e-3) / H;
     this.satPrevY = this.ys;
     this.satKick = (this.satKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.satKick || 0)) * Math.min(1, dt * 8);
-    this.sat3DLoad();
+    this.sat3DLoad(true);
     const S3 = this.s3d, gl = this.satGl;
     if (S3 && gl) {
       // the GL canvas is the size of the screen and stays over it while the satellite travels (the satellite moves
@@ -827,8 +803,16 @@ export class JourneyEngine {
         gl.style.height = H + 'px';
       }
       const crt = drawCRT(this, dt, 1);
+      // (at rest on a fast screen it may skip a frame: see siteFrame and tick)
+      this.s3dDt = (this.s3dDt || 0) + dt;
+      this.s3dCrt = this.s3dCrt || crt;
+      const key = W + '|' + H;
+      if (!this.go3 && this.s3dK === key) return;
+      this.s3dK = key;
       S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, SP.glY + (y - ay), SP.px, SP.aim);
-      S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, crt: crt });
+      S3.frame(this.s3dDt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, crt: this.s3dCrt });
+      this.s3dDt = 0;
+      this.s3dCrt = false;
       return;
     }
     this.satTurn = { rz: s * 2, ry: 0 };
@@ -837,8 +821,8 @@ export class JourneyEngine {
   }
   // the 3D satellite (three.js, ~150 KB) loads only when the satellite is first near, with WebGL and full motion;
   // until it is ready (or if it fails) the 2D photo stays on wide screens, the card everywhere else
-  sat3DLoad() {
-    if (this.s3dTried || !this.can3D() || !this.satGl) return;
+  sat3DLoad(now) {
+    if (this.s3dTried || !this.can3D() || !this.satGl || !(now || this.calm3D())) return;
     this.s3dTried = true;
     // The screen's texture canvas is made at its final size and painted with the tube's dark: three.js sizes the
     // texture's GPU storage on its first upload, so a canvas that grew afterwards (it used to be sized on the first
@@ -870,8 +854,8 @@ export class JourneyEngine {
   // ---------------------------------------------------------------- site station: the balloon (site3d.js, screen.js)
   // With WebGL and full motion, a weather balloon carries a phone whose screen is the live site; like the satellite it
   // is outside the sections: at its place through the hold, coming up from below as the page arrives and leaving
-  // through the top as it goes on to Segurança (it rises on). Without them (no WebGL, reduced motion) the card stays,
-  // with the live site in its browser window.
+  // through the top as it goes on to Segurança (it rises on). Without them (no WebGL, reduced motion) the station is
+  // its text column and the list of kinds of site.
   // Where the phone hangs (its centre at rest, px) and how tall it is. Wide: right of the text column, large enough to
   // read its screen (about half the screen's height). Elsewhere: low in what the text and the kinds of site leave free
   // (box3D), so the parachute and the balloon rise above it, the balloon behind the text, under its veil.
@@ -892,39 +876,25 @@ export class JourneyEngine {
       else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
       if (s <= -1 || s >= 1) on = false;
     }
-    // the 3D loads with the first look at the station; once it is in, the card is not shown even while the balloon is
-    // out of frame (between stations), so the card never flashes in during the passages
+    // the 3D loads with the first look at the station
     // (loaded early, while the hero rests, so it is ready to rise into view the first time)
-    if (ok && (vis[1] > 0 || this.near3D(this.POS[1]) || (vis[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.site3DLoad();
+    if (ok && (vis[1] > 0 || this.near3D(this.POS[1]) || (vis[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.site3DLoad(vis[1] > 0);
     const S3 = on ? this.s3s : null;
     const show = !!S3;
     if (show !== this.siteOn) {
       this.siteOn = show;
       if (this.siteW) this.siteW.style.visibility = show ? 'visible' : 'hidden';
     }
+    // (the balloon is in: on an upright phone, a veil behind the title keeps it legible over the latex; journey.css)
     const gone = !!this.s3s && ok;
     if (gone !== this.siteGone) {
       this.siteGone = gone;
       if (this.rootEl) this.rootEl.classList.toggle('site3d', gone);
     }
-    // the card's screen: the desktop layout in a wide card, the phone layout (without the phone's bars) in a narrow one,
-    // where a 1100 px page scaled down to a third would be unreadable
-    const cv = this.scrCv, wh = this.scrWH;
-    if (cv && wh && vis[1] > 0.01 && !gone) {
-      const D = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(wh[0] * D), h = Math.round(wh[1] * D);
-      if (w > 0 && h > 0) {
-        if (cv.width !== w || cv.height !== h) {
-          cv.width = w;
-          cv.height = h;
-          // a new size redraws the pages, but the loop keeps its place (no replayed loading while a window is dragged)
-          if (cv._st) cv._st.pages = {};
-        }
-        drawScreen(this, cv, wh[0] < 560 ? 'c' : 'd', dt);
-      }
-    }
     if (!show) {
       this.sitePrevY = null;
+      // (shown again, its first frame is always drawn)
+      this.s3sK = null;
       return;
     }
     const gl = this.siteGl;
@@ -944,9 +914,17 @@ export class JourneyEngine {
     this.sitePrevY = this.ys;
     this.siteKick = (this.siteKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.siteKick || 0)) * Math.min(1, dt * 8);
     const scr = drawScreen(this, this.phoneCv, 'm', dt);
+    // (at rest on a fast screen it may skip a frame: the time and a pending screen upload wait for the next one; see tick)
+    this.s3sDt = (this.s3sDt || 0) + dt;
+    this.s3sScr = this.s3sScr || scr;
+    const key = W + '|' + H;
+    if (!this.go3 && this.s3sK === key) return;
+    this.s3sK = key;
     const P = this.sitePlace(W, H);
     S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.ax, P.ay + travel, P.ph);
-    S3.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.siteKick, scr: scr });
+    S3.frame(this.s3sDt, { mx: this.mx || 0, my: this.my || 0, kick: this.siteKick, scr: this.s3sScr });
+    this.s3sDt = 0;
+    this.s3sScr = false;
   }
   // ---------------------------------------------------------------- Começar: inside the Cupola (prototype)
   // With WebGL and full motion the camera goes in: the Cupola's frame comes in from beyond the edges of the screen as
@@ -987,7 +965,7 @@ export class JourneyEngine {
     const ok = !!this.cupW && this.can3D() && T.hs.length > 4;
     // loaded while the visitor is still at the satellite, so it is ready when they arrive
     const q = this.POS[4];
-    if (ok && (vis[this.ORD[q - 1]] > 0.3 || vis[4] > 0 || this.near3D(q))) this.cup3DLoad();
+    if (ok && (vis[this.ORD[q - 1]] > 0.3 || vis[4] > 0 || this.near3D(q))) this.cup3DLoad(vis[4] > 0);
     const ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q];
     const enter = ok ? (ys >= a1 ? 1 : Math.max(0, (ys - a0) / Math.max(1, a1 - a0))) : 0;
     const C3 = enter > 0 ? this.c3d : null, show = !!C3;
@@ -1002,6 +980,8 @@ export class JourneyEngine {
     }
     if (!show) {
       this.cupPrevY = null;
+      // (shown again, its first frame is always drawn)
+      this.c3dK = null;
       return;
     }
     const gl = this.cupGl;
@@ -1015,13 +995,23 @@ export class JourneyEngine {
     this.cupPrevY = this.ys;
     this.cupKick = (this.cupKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.cupKick || 0)) * Math.min(1, dt * 8);
     const page = drawChecklist(this, this.pageCv, dt), patch = drawPatch(this, this.patchCv);
+    // (at rest on a fast screen it may skip a frame: see siteFrame and tick)
+    this.c3dDt = (this.c3dDt || 0) + dt;
+    this.c3dPg = this.c3dPg || page;
+    this.c3dPt = this.c3dPt || patch;
+    const key = W + '|' + H;
+    if (!this.go3 && this.c3dK === key) return;
+    this.c3dK = key;
     const P = this.cupPlace(G, W, H);
     this.c3d.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.win, P.clip, enter);
     const pen = this.pageCv._st && this.pageCv._st.pen;
-    this.c3d.frame(dt, { mx: this.mx || 0, my: this.my || 0, kick: this.cupKick, dawn: this.dawn, page: page, patch: patch, pen: pen });
+    this.c3d.frame(this.c3dDt, { mx: this.mx || 0, my: this.my || 0, kick: this.cupKick, dawn: this.dawn, page: this.c3dPg, patch: this.c3dPt, pen: pen });
+    this.c3dDt = 0;
+    this.c3dPg = false;
+    this.c3dPt = false;
   }
-  cup3DLoad() {
-    if (this.c3dTried || !this.cupGl) return;
+  cup3DLoad(now) {
+    if (this.c3dTried || !this.cupGl || !(now || this.calm3D())) return;
     this.c3dTried = true;
     // the pen's handwriting face (layout.tsx, --font-hand): asked for now, the page redraws once it is in
     try {
@@ -1047,10 +1037,16 @@ export class JourneyEngine {
         if (typeof console !== 'undefined') console.warn('[cupola3d]', err && err.message ? err.message : err);
       });
   }
-  // three.js (shared with the satellite's chunk) and the balloon load only on wide screens with full motion; until it
-  // is ready (or if it fails) the card stays
-  site3DLoad() {
-    if (this.s3sTried || !this.siteGl) return;
+  // A 3D object is built (three.js's chunk, its WebGL context, its environment map, its model) while the page rests:
+  // building it is a long task and a pause of the GPU, which in the middle of a scroll reads as a hitch. It still loads
+  // a station ahead, as soon as the visitor stops; `now` (its own station is on screen) builds it right away.
+  calm3D() {
+    return !this.anim && !this.down && performance.now() - (this.scT || 0) > 300;
+  }
+  // three.js (shared with the satellite's chunk) and the balloon load only with WebGL and full motion; until it is
+  // ready (or if it fails) the station is its text column
+  site3DLoad(now) {
+    if (this.s3sTried || !this.siteGl || !(now || this.calm3D())) return;
     this.s3sTried = true;
     const ph = document.createElement('canvas');
     ph.width = 624;
@@ -1308,31 +1304,23 @@ export class JourneyEngine {
     this.emit('jr:station', { k: k });
   }
   setType(i, user) {
-    const p = this.p1;
-    if (!p) return;
+    const s = this.s1;
+    if (!s) return;
     this.ty = i;
     this.tyT = 0;
     this.scrDone = false;
     if (user) this.tyPicked = i;
-    // the whole station, not only the panel: the kinds of site are listed in the text column too
-    // (the live site itself follows this.ty: screen.js)
-    Array.from((this.s1 || p).querySelectorAll('[data-ty]')).forEach((el) => {
+    // the kinds of site in the text column (the live site on the balloon's phone follows this.ty: screen.js)
+    Array.from(s.querySelectorAll('[data-ty]')).forEach((el) => {
       const on = +el.getAttribute('data-ty') === i;
       if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', on ? 'true' : 'false');
       el.classList.toggle('on', on);
     });
-    for (let f = 0; f < 3; f++) this.setTextAttr(p, 'data-f', f, this.TY[i][f + 1]);
-    const u = p.querySelector('.url');
-    if (u) u.textContent = SITES[i].dom + ' · simulação';
     this.emit('jr:sel', { kind: 'ty', i: i, user: !!user });
   }
   // DOM events on the root (bubbling), for optional layers that react to the journey; nothing listens on the home
   emit(name, detail) {
     if (this.rootEl && typeof CustomEvent === 'function') this.rootEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: detail }));
-  }
-  setTextAttr(root, attr, v, txt) {
-    const el = root && root.querySelector('[' + attr + '="' + v + '"]');
-    if (el && el.textContent !== txt) el.textContent = txt;
   }
   setText(root, key, txt) {
     const el = root && root.querySelector('[data-k="' + key + '"]');
@@ -1448,7 +1436,7 @@ export class JourneyEngine {
       const a = s && s.querySelector('.also');
       return a && a.offsetParent ? { l: a.offsetLeft, r: a.offsetLeft + a.offsetWidth, t: a.offsetTop } : null;
     });
-    [this.p1, this.p2, this.p3, this.p4].forEach((p) => { if (p) p._pk = null; });
+    [this.p2, this.p3, this.p4].forEach((p) => { if (p) p._pk = null; });
     if (!this.ro && window.ResizeObserver && this.rootEl) {
       this.ro = new ResizeObserver(() => this.afterLayout());
       Array.from(this.rootEl.querySelectorAll('.tb,.hdr,.pill')).forEach((el) => this.ro.observe(el));
@@ -1595,7 +1583,7 @@ export class JourneyEngine {
       this.setTask(+tk.getAttribute('data-tk'), true);
       return;
     }
-    const ty = t.closest('.ty[data-ty],.tyr[data-ty]');
+    const ty = t.closest('.tyr[data-ty]');
     if (ty) {
       this.setType(+ty.getAttribute('data-ty'), true);
       return;
@@ -1927,17 +1915,12 @@ export class JourneyEngine {
   async startLive() {
     try {
       const urls = ['/journey/deck.webp', '/journey/puff.webp', '/journey/m1.png', '/journey/m2.png', '/journey/tufts.webp', '/journey/sky.jpg'];
-      const imgs = await Promise.all(urls.map((u) => new Promise((res, rej) => {
-        const im = new Image();
-        im.src = u;
-        // decode off the main thread now, so the texture upload does not decode synchronously
-        im.decode().then(() => res(im), rej);
-      })));
+      const imgs = await Promise.all(urls.map((u) => this.loadImg(u)));
       if (this.dead || !this.cvEl) return;
-      const t0 = performance.now();
-      const noise = this.makeNoise();
-      this.noiseMs = performance.now() - t0;
+      const noise = await this.makeNoise();
       const L = await this.makeStage(this.cvEl, imgs, noise);
+      // (the GPU has its copies now)
+      imgs.forEach((im) => { if (im && typeof im.close === 'function') im.close(); });
       if (!L || this.dead) return;
       this.pickTier(L.gl);
       this.layers = [L];
@@ -1949,13 +1932,40 @@ export class JourneyEngine {
       this.layers = null;
     }
   }
-  makeNoise() {
+  // The stage's textures are decoded off the main thread into ImageBitmaps, which WebGL uploads as they are. (An <img>,
+  // even after decode(), was decoded again, synchronously, inside texImage2D for WebGL's unpack settings: ~90 ms of main
+  // thread on load against ~35 ms, measured; the texels are the same, checked byte for byte.) Without createImageBitmap,
+  // or if it fails, the <img> path stays.
+  loadImg(u) {
+    const viaImg = () => new Promise((res, rej) => {
+      const im = new Image();
+      im.src = u;
+      im.decode().then(() => res(im), rej);
+    });
+    if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') return viaImg();
+    return fetch(u)
+      .then((r) => {
+        if (!r.ok) throw new Error(u + ' ' + r.status);
+        return r.blob();
+      })
+      .then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'default' }))
+      .catch(() => viaImg());
+  }
+  // a pause in a long piece of loading work, so the opening keeps its frames
+  breath() {
+    return new Promise((r) => setTimeout(r, 0));
+  }
+  // (one channel at a time, with a pause between them: ~7 ms each instead of one ~30 ms block; same values)
+  async makeNoise() {
     const N = 256, out = new Uint8Array(N * N * 4);
     let seed = 1337;
     const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
     const oct = [[4, 0.55], [8, 0.3], [16, 0.15]];
     const acc = new Float32Array(N * N);
+    this.noiseMs = 0;
     for (let c = 0; c < 4; c++) {
+      if (c > 0) await this.breath();
+      const t0 = performance.now();
       acc.fill(0);
       for (let o = 0; o < oct.length; o++) {
         const g = oct[o][0], w = oct[o][1], cell = N / g, lat = new Float32Array(g * g);
@@ -1975,6 +1985,7 @@ export class JourneyEngine {
       let mn = 1e9, mx = -1e9;
       for (let i = 0; i < N * N; i++) { if (acc[i] < mn) mn = acc[i]; if (acc[i] > mx) mx = acc[i]; }
       for (let i = 0; i < N * N; i++) out[i * 4 + c] = Math.round(255 * (acc[i] - mn) / (mx - mn));
+      this.noiseMs += performance.now() - t0;
     }
     return out;
   }
@@ -2029,12 +2040,16 @@ export class JourneyEngine {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     };
-    tex(0, imgs[0], false);
-    tex(1, imgs[1], false);
-    tex(2, imgs[2], false);
-    tex(3, imgs[3], false);
-    tex(5, imgs[4], true);
-    tex(6, imgs[5], false);
+    // one texture per task, with a pause between them (each upload is ~5-10 ms here, several times that on a phone):
+    // the opening, playing meanwhile, keeps its frames
+    const up = [[0, 0, false], [1, 1, false], [2, 2, false], [3, 3, false], [5, 4, true], [6, 5, false]];
+    for (let i = 0; i < up.length; i++) {
+      if (i > 0) {
+        await this.breath();
+        if (this.dead || gl.isContextLost()) return null;
+      }
+      tex(up[i][0], imgs[up[i][1]], up[i][2]);
+    }
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noise);
@@ -2171,10 +2186,17 @@ export class JourneyEngine {
       hud.f++;
       hud.max = Math.max(hud.max, dt);
     }
+    // Full rate while something on screen moves (scroll, pointer, opening, fade-in).
+    const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled;
+    // The 3D objects (balloon, satellite, Cupola) follow the display while anything moves; at rest, with only their own
+    // slow float to show, they are drawn at most ~95 times a second: a 120/144 Hz screen draws them at 60/72 instead of
+    // twice as often for nothing (60 and 90 Hz: every frame, as before). See siteFrame, satFrame, cupFrame.
+    this.f3 = (this.f3 || 0) + dt;
+    this.go3 = busy || this.f3 >= 0.0105;
+    if (this.go3) this.f3 = 0;
     if (live) {
-      // Full rate while something on screen moves (scroll, pointer, opening, fade-in); the clouds alone drift
-      // a few px per second, so 30 fps is enough for them and halves the GPU work while the visitor reads.
-      const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled;
+      // The clouds alone drift a few px per second, so 30 fps is enough for them and halves the GPU work while the
+      // visitor reads.
       if (busy || now - this.drawT >= 29) {
         this.drawStage(this.layers[0], this.legacy ? Math.min(window.devicePixelRatio || 1, 1.25) : this.RS[this.rsI], G);
         this.drawT = now;
@@ -2407,7 +2429,6 @@ export class JourneyEngine {
     if (this.raf) cancelAnimationFrame(this.raf);
     if (this.rz) cancelAnimationFrame(this.rz);
     if (this.ro) this.ro.disconnect();
-    if (this.scrRO) this.scrRO.disconnect();
     if (this.introRaf) cancelAnimationFrame(this.introRaf);
     [this.settleT, this.mt, this.snapT, this.introEndT, this.pulseT].forEach((t) => { if (t) clearTimeout(t); });
     if (this.hud) {
