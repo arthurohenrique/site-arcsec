@@ -1581,7 +1581,7 @@ export class JourneyEngine {
       this.setLayer(+ly.getAttribute('data-lay'), true);
       return;
     }
-    if (this.k === 2 && this.lastG && this.lastG.Rc > 0 && !t.closest('a,button,input,label,.panel,.tb,.also,.hdr,.railw,.proof')) {
+    if (this.k === 2 && this.lastG && this.lastG.Rc > 0 && !t.closest('a,button,input,label,.panel,.tb,.also,.hdr,.railw,.voz')) {
       this.spawn(this.lastG, this.layGeo(this.lastG), { x: e.clientX, y: e.clientY });
       return;
     }
@@ -1683,7 +1683,7 @@ export class JourneyEngine {
       if (this.rootEl) this.rootEl.classList.remove('cupdrag');
       return;
     }
-    const t = e.target, ui = t && t.closest && t.closest('a,button,input,label,.tb,.panel,.proof,.also,.hdr,.railw,.pill,.copy');
+    const t = e.target, ui = t && t.closest && t.closest('a,button,input,label,.tb,.panel,.voz,.also,.hdr,.railw,.pill,.copy');
     const r = this.cupGl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (type === 'move') {
       C.pointer('move', x, y);

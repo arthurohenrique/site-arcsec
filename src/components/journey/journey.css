@@ -215,7 +215,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .v2.cupola .s4cta{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-top:10px}
 /* the clipboard and the pen can be grabbed: no text selection starts on the empty part of the station while dragging */
 .v2.cupola .s4{-webkit-user-select:none;user-select:none}
-.v2.cupola .s4 .tb,.v2.cupola .s4 .proof{-webkit-user-select:text;user-select:text}
+.v2.cupola .s4 .tb{-webkit-user-select:text;user-select:text}
 .v2.cupdrag,.v2.cupdrag *{cursor:grabbing!important}
 /* a click on the checklist's open last line: the real button answers */
 .s4cta .btn-p.pulse{animation:ctaPulse 1.5s cubic-bezier(.2,.7,.2,1)}
@@ -444,10 +444,10 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .satw .sat-gl{position:absolute;left:0;top:0;display:none;pointer-events:none}
 .satw.gl .sat-gl{display:block}
 .satw.gl .sc{display:none}
-/* Agente de IA em tela larga: o selo, o título e, no pé esquerdo, a avaliação de quem contratou as três frentes; o
-   satélite ocupa a seção (a lista, o depoimento por habilidade e o card da conversa ficam no celular). */
+/* Agente de IA em tela larga: o selo e o título; o satélite ocupa a seção (a lista e o card da conversa ficam no
+   celular). */
 @media (min-width: 900px) and (min-height: 501px){
-  .s3 .caps,.s3 .tb .proof,.s3 .also,.agt.p3{display:none}
+  .s3 .caps,.s3 .also,.agt.p3{display:none}
 }
 
 
@@ -464,53 +464,27 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .lay{grid-template-columns:28px minmax(0,1fr) auto}
 .lay .ld{grid-column:2 / 4}
 
-/* depoimentos: um por frente, acompanhando o item em foco */
-.proof{position:absolute;left:var(--mx);bottom:104px;z-index:2;margin:0;width:min(520px,calc(50% - var(--mx)))}
-/* véu escuro só atrás do texto: a frase fica legível sobre nuvens claras sem virar mais um cartão */
-.proof::before{content:'';position:absolute;left:-90px;right:-120px;top:-50px;bottom:-40px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(6,10,26,0.62),rgba(6,10,26,0))}
-.proof blockquote{margin:0;font-size:22px;line-height:1.36;font-weight:500;letter-spacing:-0.012em;color:#fff;text-wrap:pretty;text-shadow:0 1px 14px rgba(2,3,10,0.85);animation:xIn .6s cubic-bezier(.16,1,.3,1) both}
-.proof figcaption{display:flex;align-items:center;gap:12px;margin-top:16px}
-.proof figcaption{animation:xIn .6s .08s cubic-bezier(.16,1,.3,1) both}
-.proof-av{flex:none;display:block;width:40px;height:40px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(255,255,255,0.55);box-shadow:0 2px 12px rgba(2,3,10,0.5)}
-.proof-who{display:flex;flex-direction:column;gap:1px;font-size:14px;font-weight:600;color:#fff;text-shadow:0 1px 10px rgba(2,3,10,0.9)}
-.proof-who em{font-style:normal;font-weight:400;color:rgba(255,255,255,0.72)}
-.proof-who small{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;font-weight:400;color:rgba(255,255,255,0.68)}
-.proof .tag{padding:2px 8px;font-size:9.5px}
-/* Site e Agente: na coluna do texto, logo abaixo da lista, em tom de nota (menor e com fio à esquerda) para não competir com ela */
-.tb .proof{position:relative;left:auto;bottom:auto;width:100%;max-width:540px;margin:14px 0 0;padding-left:16px;border-left:2px solid rgba(255,255,255,0.26)}
-.tb .proof::before{left:-60px;right:-60px;top:-28px;bottom:-28px}
-.tb .proof blockquote{font-size:17px;line-height:1.45;font-weight:400;letter-spacing:0;color:rgba(255,255,255,0.9)}
-.tb .proof figcaption{margin-top:10px;gap:10px}
-.tb .proof .proof-av{width:32px;height:32px}
-.tb .proof .proof-who{font-size:13px}
-.proof[data-fit="0"]{visibility:hidden}
-/* Segurança e Agente: o depoimento vira uma faixa baixa e compacta, em tom de nota: retrato à esquerda, frase em corpo de
-   texto e assinatura numa linha só. Em Segurança a cena é dos meteoros, e ele não pode disputar com eles; no Agente
-   ele fica no pé esquerdo, sob as asas do satélite. */
-.proof-lay,.proof-end{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:6px;align-items:center}
-.proof-lay::before,.proof-end::before{top:-30px;bottom:-26px}
-.proof-lay figcaption,.proof-end figcaption{display:contents}
-.proof-lay .proof-av,.proof-end .proof-av{grid-column:1;grid-row:1 / span 2;align-self:start;width:40px;height:40px}
-.v2 .proof-lay blockquote,.v2 .proof-end blockquote{grid-column:2;grid-row:1;font-size:16px;line-height:1.45;font-weight:400;letter-spacing:0;color:rgba(255,255,255,0.9)}
-.proof-lay .proof-who,.proof-end .proof-who{grid-column:2;grid-row:2;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 12px;font-size:12.5px}
-/* Segurança: no pé esquerdo, sobre o planeta; o céu fica para os meteoros e a direita para o painel de camadas */
-.proof-lay{width:min(460px,calc(50% - var(--mx) - 24px))}
-/* Agente: no pé esquerdo, com a largura da coluna de texto (à direita ficam o satélite e o planeta) */
-.proof-end{bottom:96px;width:min(560px,calc(50% - var(--mx)))}
-
-@media (max-height: 820px){
-.proof blockquote{font-size:19px}
-.proof figcaption{margin-top:10px}
-.proof-lay{bottom:96px}
-}
-@media (max-height: 700px){.proof-lay,.proof-end{display:none}}
-/* celular: a lista e os depoimentos não cabem junto do painel; vale a jornada enxuta */
-@media (max-width: 899px){
-.v2 .tylist,.proof{display:none}
-}
-@media (prefers-reduced-motion: reduce){
-.proof blockquote,.proof figcaption{animation:none}
-}
+/* depoimentos de exemplo: todos num lugar só, uma linha discreta no rodapé do Começar, na altura do copyright e do lado
+   oposto a ele (em tela larga o copyright fica à esquerda; abaixo de 1400 px ele vai para a direita). Corpo pequeno e cor
+   apagada: lida por quem procura, sem disputar com o botão nem com a prancheta. Faltando largura, só a frase encolhe. */
+.voz{position:absolute;right:var(--mx);bottom:15px;z-index:2;display:flex;align-items:center;gap:10px;margin:0;max-width:calc(100% - 2 * var(--mx) - 230px)}
+.voz-av{flex:none;display:block;width:22px;height:22px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,0.35);animation:xIn .6s cubic-bezier(.16,1,.3,1) both}
+.voz-t{display:flex;align-items:baseline;gap:10px;min-width:0;animation:xIn .6s .05s cubic-bezier(.16,1,.3,1) both}
+.voz blockquote{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;line-height:1.5;color:rgba(255,255,255,0.62);text-shadow:0 1px 8px rgba(2,3,10,0.8)}
+.voz figcaption{flex:none;display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:11px;font-weight:600;color:rgba(255,255,255,0.55)}
+.voz figcaption em{font-style:normal;font-weight:400;color:rgba(255,255,255,0.42)}
+.voz .tag{margin-left:4px;padding:1px 7px;font-size:9px}
+.voz-nx{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:none;color:rgba(255,255,255,0.45);cursor:pointer;transition:color .2s ease,background .2s ease}
+.voz-nx:hover,.voz-nx:focus-visible{color:#fff;background:rgba(255,255,255,0.1)}
+/* abaixo de 1400 px a pílula de altitude ocupa o canto esquerdo e o copyright o direito: a linha fica entre os dois e,
+   mais estreita, a assinatura perde o cargo */
+@media (max-width: 1399px){.voz{right:auto;left:184px;max-width:calc(100% - 184px - var(--mx) - 186px)}}
+@media (max-width: 1179px){.voz figcaption em{display:none}}
+/* tela baixa: a faixa "também fazemos" desce para a linha do copyright; celular e celular deitado: sem rodapé. A nota sai */
+@media (max-height: 700px), (max-width: 899px), (max-height: 500px) and (orientation: landscape){.voz{display:none}}
+@media (prefers-reduced-motion: reduce){.voz-av,.voz-t{animation:none}}
+/* celular: a lista de tipos volta às abas do painel */
+@media (max-width: 899px){.v2 .tylist{display:none}}
 
 /* ---------------------------------------------------------------- celular deitado (tela baixa e larga)
    Não cabe painel pendurado na cena nem texto empilhado sobre painel: texto à esquerda, painel à direita,
@@ -538,7 +512,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .tk.on::before{display:none}
 .tk.on b,.tk.on .ct{color:#0b0f21}
 .panel{position:absolute;left:auto!important;right:var(--mx)!important;top:66px!important;bottom:auto!important;width:calc(56% - var(--mx) - 16px)!important;margin:0;padding:12px 14px}
-.v2 .tylist,.proof,.also,.satw,.copy,.rail,.pill{display:none}
+.v2 .tylist,.also,.satw,.copy,.rail,.pill{display:none}
 .p1 .seg,.p2 .last{display:flex}
 .seg{display:flex;flex-wrap:wrap;margin-bottom:8px;border-radius:14px}
 .ty{padding:5px 7px;font-size:11px;border-radius:10px}

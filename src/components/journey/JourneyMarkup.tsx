@@ -1,6 +1,6 @@
 // Marcação da jornada "Camadas", gerada a partir do protótipo (board Main v2, versão 43).
 // Os textos ficam aqui; o motor (engine.js) troca conteúdo, classes e posições em tempo real.
-import { ProofBlock, SiteTypeList } from './JourneyExtras';
+import { ProofNote, SiteTypeList } from './JourneyExtras';
 
 export type JourneyVals = {
   trackH: string;
@@ -168,7 +168,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <h2 id="t1" className="h2">Seu site, sob medida e no ar.</h2>
               <p className="pp">Rápido em qualquer tela, fácil de achar no Google e pronto para virar contato. Escolha um tipo e veja o seu tomar forma.</p>
               <SiteTypeList />
-              <ProofBlock kind="ty" />
             </div>
             <div ref={r("p1Ref")} className="panel p1 brw">
               <div className="seg" role="tablist" aria-label="Tipos de site">
@@ -252,7 +251,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   <span className="cd">avisa antes do problema e chama a sua equipe</span>
                 </button>
               </div>
-              <ProofBlock kind="tk" />
             </div>
             <div ref={r("p3Ref")} className="panel p3 agt">
               <div className="ph">
@@ -338,9 +336,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </div>
               </div>
             </div>
-            {/* a avaliação de quem contratou as três frentes: no pé esquerdo, sob o satélite (veio do Começar, onde agora
-                está a Cúpula) */}
-            <ProofBlock kind="end" />
             <div className="also">
               <span className="al">Também em órbita</span>
               <span className="c">Automação de processos</span>
@@ -381,7 +376,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                 </button>
               </div>
             </div>
-            <ProofBlock kind="lay" />
             <div className="also">
               <span className="al">Também nesta camada</span>
               <span className="c">Diagnóstico de segurança</span>
@@ -487,6 +481,8 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               <span className="c">Plataformas SaaS</span>
               <span className="c">Hospedagem e backup</span>
             </div>
+            {/* os depoimentos de exemplo moram só aqui: uma linha discreta no rodapé, na altura do copyright */}
+            <ProofNote />
             <p className="copy">© 2026 ARCSEC Tecnologia</p>
           </section>
         </main>

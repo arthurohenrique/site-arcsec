@@ -2,17 +2,13 @@
 
 // Peças das estações que preenchem os vazios da jornada:
 // - Site: os tipos de site em lista na coluna do texto (como as listas do Agente e do Começar);
-// - em cada frente: um depoimento que acompanha o item em foco.
-// Os componentes só escutam os eventos do motor (jr:sel, jr:station); quem move a cena continua sendo o motor.
+// - no Começar: os depoimentos de exemplo, todos num lugar só, numa nota discreta.
+// Os componentes só escutam os eventos do motor (jr:station); quem move a cena continua sendo o motor.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-type Kind = 'ty' | 'lay' | 'tk';
-type Sel = { kind: Kind; i: number; user: boolean };
 
-// rótulos espelhados da marcação e do motor (engine.js: TY, LAY, TK)
+// rótulos espelhados da marcação e do motor (engine.js: TY)
 const TY_NAMES = ['Institucional', 'Loja virtual', 'Plataforma', 'Landing page'];
-const LAY_NAMES = ['Prevenção', 'Detecção', 'Resposta'];
-const TK_NAMES = ['Atende 24 horas', 'Qualifica contatos', 'Executa tarefas', 'Se antecipa'];
 
 function useJourney<T>(name: string, fn: (d: T) => void) {
   const ref = useRef(fn);
@@ -104,10 +100,8 @@ type Quote = { q: string; name: string; role: string; img: string };
 
 const av = (slug: string) => '/journey/clientes/' + slug + '.svg';
 
-const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[] }> = {
+const PROOF: Record<'ty' | 'tk' | 'lay' | 'end', { items: Quote[] }> = {
   ty: {
-    proj: 'Site',
-    names: TY_NAMES,
     items: [
       {
         q: 'Em três meses o site virou nosso melhor vendedor: metade dos orçamentos agora chega pelo botão do WhatsApp.',
@@ -136,8 +130,6 @@ const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[
     ],
   },
   lay: {
-    proj: 'Cibersegurança',
-    names: LAY_NAMES,
     items: [
       {
         q: 'Fecharam portas que nem sabíamos que estavam abertas. Na auditoria seguinte do nosso maior cliente, nenhum apontamento.',
@@ -160,8 +152,6 @@ const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[
     ],
   },
   tk: {
-    proj: 'Agente de IA',
-    names: TK_NAMES,
     items: [
       {
         q: 'Quase metade das conversas chega depois das 18h. Agora todas têm resposta na hora, e as reservas entram sozinhas na agenda.',
@@ -189,10 +179,8 @@ const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[
       },
     ],
   },
-  // fechamento: o cliente que contratou mais de uma frente
+  // o cliente que contratou as três frentes (abre a sequência)
   end: {
-    proj: 'Site, IA e segurança',
-    names: [],
     items: [
       {
         q: 'Uma equipe só cuida do site, do atendimento com IA e da segurança. Quando algo muda, ninguém empurra o problema para outro fornecedor.',
@@ -204,62 +192,65 @@ const PROOF: Record<Kind | 'end', { proj: string; names: string[]; items: Quote[
   },
 };
 
-// O depoimento acompanha o item em foco (escolhido ou no giro automático): quem olha a loja virtual lê um cliente de loja virtual.
-export function ProofBlock({ kind }: { kind: Kind | 'end' }) {
+// Todos os depoimentos num lugar só, discreto: uma linha no rodapé do Começar, na altura do copyright, que passa de um
+// cliente para o outro enquanto a estação está à vista. As frentes se alternam (o de três frentes abre) para a nota não
+// ficar presa num assunto. Para sob o mouse ou o foco; com movimento reduzido, só avança pela seta.
+const NOTES = (() => {
+  const fronts = (['ty', 'tk', 'lay'] as const).map((k) => PROOF[k].items);
+  const out = [...PROOF.end.items];
+  const n = Math.max(...fronts.map((f) => f.length));
+  for (let i = 0; i < n; i++) fronts.forEach((f) => f[i] && out.push(f[i]));
+  return out;
+})();
+
+const START_K = 4; // a estação Começar (engine.js emite jr:station com o índice)
+const STEP_MS = 8000;
+
+export function ProofNote() {
   const [i, setI] = useState(0);
-  useJourney<Sel>('jr:sel', (d) => {
-    if (d.kind === kind) setI(d.i);
-  });
-  // Site e Agente: o depoimento vem no fluxo da coluna de texto, logo abaixo da lista. Se não couber antes da faixa
-  // "também…" no rodapé, some (visibility, para a medida não oscilar) em vez de cobrir o que está embaixo.
-  const ref = useRef<HTMLElement>(null);
-  const [fit, setFit] = useState(true);
-  const inCol = kind === 'ty' || kind === 'tk';
-  // The check never gives up: the block may be display:none when it mounts (phone layout, a tablet turned later) and
-  // the web font may swap in afterwards, so it measures on screen boxes whenever the column, the station, the strip
-  // or the font change, and again when the station comes in. Hidden (no box) means "no answer yet", not "fits".
+  const [here, setHere] = useState(false);
+  const [held, setHeld] = useState(false);
+  const [calm, setCalm] = useState(false);
+  useJourney<{ k: number }>('jr:station', (d) => setHere(d.k === START_K));
   useEffect(() => {
-    const el = ref.current;
-    const sec = el && (el.closest('.sec') as HTMLElement | null);
-    if (!inCol || !el || !sec) return;
-    const also = sec.querySelector<HTMLElement>('.also');
-    const check = () => {
-      const eb = el.getBoundingClientRect();
-      if (!eb.height) return;
-      const ab = also && also.getBoundingClientRect();
-      const limit = ab && ab.height ? ab.top - 24 : sec.getBoundingClientRect().bottom - 24;
-      setFit(eb.bottom <= limit);
-    };
-    check();
-    const ro = new ResizeObserver(check);
-    [el.closest('.tb'), sec, also].forEach((n) => n && ro.observe(n));
-    document.addEventListener('jr:station', check);
-    if (document.fonts) document.fonts.ready.then(check).catch(() => {});
-    return () => {
-      ro.disconnect();
-      document.removeEventListener('jr:station', check);
-    };
-  }, [inCol, i]);
-  const P = PROOF[kind];
-  const Q = P.items[i] ?? P.items[0];
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const on = () => setCalm(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  useEffect(() => {
+    if (!here || held || calm) return;
+    const t = window.setTimeout(() => setI((n) => (n + 1) % NOTES.length), STEP_MS);
+    return () => window.clearTimeout(t);
+  }, [here, held, calm, i]);
+  const Q = NOTES[i];
   return (
-    <figure ref={ref} className={'proof proof-' + kind} data-fit={fit ? undefined : '0'}>
-      <blockquote key={i}>“{Q.q}”</blockquote>
-      <figcaption key={'c' + i}>
-        <img className="proof-av" src={Q.img} alt="" width={40} height={40} />
-        <span className="proof-who">
-          <span>
-            {Q.name} <em>· {Q.role}</em>
+    <figure
+      className="voz"
+      aria-label="Depoimentos de exemplo"
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+    >
+      <img key={'a' + i} className="voz-av" src={Q.img} alt="" width={22} height={22} />
+      {/* uma linha só: se faltar largura, a frase encolhe em reticências (inteira no title e para leitores de tela) e a
+          assinatura fica */}
+      <div key={'t' + i} className="voz-t">
+        <blockquote title={Q.q}>“{Q.q}”</blockquote>
+        <figcaption>
+          {Q.name} <em>· {Q.role}</em>
+          <span className="tag">
+            <i></i>exemplo
           </span>
-          <small>
-            {P.proj}
-            {P.names[i] ? ', ' + P.names[i].toLowerCase() : ''}
-            <span className="tag">
-              <i></i>exemplo
-            </span>
-          </small>
-        </span>
-      </figcaption>
+        </figcaption>
+      </div>
+      <button type="button" className="voz-nx" aria-label="Próximo depoimento" onClick={() => setI((n) => (n + 1) % NOTES.length)}>
+        <Ico size={14}>
+          <polyline points="9 6 15 12 9 18"></polyline>
+        </Ico>
+      </button>
     </figure>
   );
 }
