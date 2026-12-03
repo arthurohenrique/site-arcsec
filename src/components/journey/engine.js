@@ -1824,7 +1824,8 @@ export class JourneyEngine {
     });
   };
 
-  // ---------------------------------------------------------------- opening (eclipse): the hero logo itself is written and rises
+  // ---------------------------------------------------------------- opening (eclipse): the header logo itself is written big in the
+  // middle of the screen, then flies up and shrinks into its place in the header
   startIntro(last) {
     if (!this.state.intro || this.introRaf) return;
     const L = this.heroLogoEl, sc = this.scroller;
@@ -1840,7 +1841,8 @@ export class JourneyEngine {
     this.iChars = Array.from(L.querySelectorAll('tspan'));
     this.iMarkFill = Array.from(L.querySelectorAll('.lmf'));
     this.iMarkLine = Array.from(L.querySelectorAll('.lms'));
-    this.iLetters.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
+    // letters are written as outlines and fill in on the way up (outlines alone turn to mush at header size)
+    this.iLetters.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; el.style.fillOpacity = '0'; });
     this.iMarkLine.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
     this.iRest = this.heroCol ? Array.from(this.heroCol.children).filter((el) => el !== L) : [];
     this.iRest.forEach((el) => { el.style.opacity = '0'; el.style.transform = 'translateY(14px)'; });
@@ -1877,7 +1879,7 @@ export class JourneyEngine {
       L.style.transform = 'none';
       L.style.opacity = '1';
     }
-    (this.iLetters || []).forEach((el) => { el.style.strokeDashoffset = '0'; });
+    (this.iLetters || []).forEach((el) => { el.style.strokeDashoffset = '0'; el.style.fillOpacity = '1'; });
     (this.iChars || []).forEach((el) => { el.setAttribute('opacity', '1'); });
     (this.iMarkFill || []).forEach((el) => { el.setAttribute('opacity', '1'); });
     (this.iMarkLine || []).forEach((el) => { el.setAttribute('opacity', '0'); });
@@ -1958,15 +1960,17 @@ export class JourneyEngine {
     }
     const L = this.heroLogoEl, B = this.logoBox;
     if (L && B) {
-      const g = B.w / 801;
+      // written at the size the hero logo used to have, the wordmark centred, then into the header box
+      const wi = Math.min(Math.max(170, H * 0.25), 280, W * 0.6), g = wi / 801;
       const sx = W / 2 - 517 * g, sy = H * 0.58 - 97 * g;
       const rise = ease(seg(2.55, 4.1));
-      const dx = lerp(sx - B.x, 0, rise), dy = lerp(sy - B.y, 0, rise);
-      L.style.transform = 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px)';
+      const dx = lerp(sx - B.x, 0, rise), dy = lerp(sy - B.y, 0, rise), k = lerp(wi / B.w, 1, rise);
+      L.style.transform = 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
       const n = this.iLetters.length;
       this.iLetters.forEach((el, i) => {
         const a = 0.6 + i * 0.09;
         el.style.strokeDashoffset = (1 - ease(seg(a, a + 0.34))).toFixed(4);
+        el.style.fillOpacity = ease(seg(3.2, 4.1)).toFixed(3);
       });
       this.iChars.forEach((el, i) => {
         const a = 0.6 + n * 0.09 + 0.15 + i * 0.05;

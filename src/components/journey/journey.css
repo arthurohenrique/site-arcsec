@@ -16,10 +16,10 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .ov [data-g]{opacity:0}
 
 .hdr{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px var(--mx);box-sizing:border-box}
-.brand{display:flex;align-items:center;gap:10px}
-.brand img{height:32px;width:auto;display:block}
-.brand-w{height:15px;width:auto;display:block;filter:drop-shadow(0 1px 8px rgba(2,6,20,0.55))}
-.nav{display:flex;align-items:center;gap:4px}
+.brand{display:flex;align-items:center}
+/* origem no canto: a abertura escala a logo a partir dele (engine: renderIntro) */
+.blogo{height:36px;width:auto;display:block;overflow:visible;transform-origin:0 0}
+.nav{display:flex;align-items:center;gap:4px;transition:opacity .8s ease}
 .nl{background:none;border:0;cursor:pointer;color:rgba(255,255,255,0.86);text-decoration:none;font-size:14px;font-weight:500;padding:10px 12px;border-radius:6px;text-shadow:0 1px 10px rgba(2,6,20,0.55);transition:color .2s ease,background .2s ease;white-space:nowrap}
 .v2 a.nl{color:rgba(255,255,255,0.86)}
 .nl:hover{color:#00D67A;background:rgba(0,214,122,0.10)}
@@ -52,7 +52,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
    então só os filhos recebem clique. */
 .hcol{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;box-sizing:border-box;padding:84px 24px 64px;text-align:center;z-index:2;pointer-events:none}
 .hcol > *{pointer-events:auto}
-.hlogo{width:clamp(170px,25vh,280px);max-width:60%;height:auto;display:block;margin-bottom:clamp(20px,3.6vh,40px);overflow:visible}
 .hcol .hp{max-width:min(940px,100%);margin-top:clamp(16px,2.8vh,32px);font-size:clamp(18px,min(1.8vw,2.6vh),27px);line-height:1.5;text-wrap:balance}
 .ctas{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:30px}
 
@@ -232,10 +231,13 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .intro{position:absolute;inset:0;z-index:30;overflow:hidden;display:none}
 .intro-on .intro{display:block}
 .intro-on .sec.s0{z-index:31}
-.intro-on .hlogo{opacity:0}
+/* a logo do header fica acima da abertura: é ela que a abertura escreve e traz até o topo; o menu entra no fim */
+.intro-on .hdr{z-index:32}
+.intro-on .nav{opacity:0}
+.intro-on .blogo{opacity:0}
 /* o resto da abertura (título, texto, botões) também fica oculto desde o primeiro quadro: o motor só o
    assume em startIntro, depois da hidratação, e o estilo inline que ele aplica prevalece sobre esta regra */
-.intro-on .hcol > :not(.hlogo){opacity:0}
+.intro-on .hcol > *{opacity:0}
 .intro-on .railw{opacity:0}
 .ibg{position:absolute;inset:0;background:rgba(2,3,10,1)}
 .imark{position:absolute;left:0;top:0;display:block;overflow:visible;transform-origin:140px 140px;filter:blur(0.7px);opacity:0}
@@ -249,8 +251,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 @media (max-width: 1399px){.rail{display:none}}
 @media (max-height: 700px){
 .hdr{padding:12px var(--mx)}
-.brand img{height:26px}
-.brand{gap:8px}.brand-w{height:12px}
+.blogo{height:30px}
 .nl{font-size:13px;padding:8px 10px}
 .tb{top:74px;gap:10px}
 .s1 .tb{width:min(500px,44vw)}
@@ -356,7 +357,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .badge{padding:4px 11px;font-size:11px}
 .tb{gap:10px}
 .pnote{display:none}
-.hlogo{width:clamp(120px,22vh,210px);margin-bottom:14px}
 .hcol{padding-bottom:24px}
 .hcol .h1{font-size:min(11.4vw,6.4vh)}
 .hcol .hp{font-size:15px;margin-top:12px}
@@ -468,11 +468,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 @media (max-height: 500px) and (orientation: landscape){
 .v2{--mx:24px}
 .hdr{padding:10px var(--mx)}
-.brand img{height:24px}
-.brand{gap:8px}.brand-w{height:11px}
+.blogo{height:28px}
 .nav .nl{display:none}
 .hcol{padding:60px 24px 14px}
-.hlogo{width:clamp(96px,26vh,140px);margin-bottom:10px}
 .hcol .h1{font-size:clamp(28px,8.6vh,40px)}
 .hcol .hp{font-size:14px;line-height:1.45;margin-top:8px;max-width:620px}
 .sec:not(.s0){display:block;padding:0}
