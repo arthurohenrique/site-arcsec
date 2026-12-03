@@ -6,21 +6,22 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { canvasFeed, prewarm } from './gl3d';
+import { canvasFeed, envMap, prewarm, stepper } from './gl3d';
 
 // gentle value noise in time: sum of slow sines with incommensurate rates (never visibly loops)
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
 
-function stage(canvas, fov) {
+async function stage(canvas, fov, step) {
   const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  // (the context and the environment map are two steps: see stepper, gl3d.js)
+  await step();
   const room = new RoomEnvironment();
-  const envRT = pmrem.fromScene(room, 0.04);
+  const { pmrem, envRT } = await envMap(renderer, room, 0.04);
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.45;
   const sun = new THREE.DirectionalLight(0xfff3e0, 3.0);
@@ -104,8 +105,11 @@ function roundRectGeo(w, h, r) {
 // those of a phone 1 tall.
 const B = { fov: 50, lean: 0.95, side: -0.55, lh: 0.42, lb: 0.45, R: 0.78, ps: 1.8 };
 
-export async function createBalloon(canvas, phoneCanvas) {
-  const S = stage(canvas, B.fov);
+// opts.step: awaited between the parts of the build (stepper, gl3d.js)
+export async function createBalloon(canvas, phoneCanvas, opts) {
+  const step = stepper(opts);
+  const S = await stage(canvas, B.fov, step);
+  await step();
   const { scene } = S;
   const base = new THREE.Group();
   scene.add(base);
@@ -230,6 +234,7 @@ export async function createBalloon(canvas, phoneCanvas) {
   const swivel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.045, 12), new THREE.MeshStandardMaterial({ color: 0x8f9298, metalness: 1, roughness: 0.3 }));
   swivel.position.y = -0.03;
   hang.add(swivel);
+  await step();
 
   // ---- the parachute (open, as it rides up): gores of nylon with sewn seams, each bulging a little, the vent at the
   // apex, the hem at the skirt, and the shroud lines down to the ring at the pivot
@@ -420,6 +425,6 @@ export async function createBalloon(canvas, phoneCanvas) {
   await prewarm(S.renderer, scene, S.camera, [feed], () => {
     api.setSize(360, 360, 1, 180, 240, 200);
     api.frame(0, { mx: 0, my: 0, kick: 0, scr: true });
-  });
+  }, step);
   return api;
 }

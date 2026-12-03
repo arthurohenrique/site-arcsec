@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { canvasFeed, prewarm } from './gl3d';
+import { canvasFeed, envMap, prewarm, stepper } from './gl3d';
 
 // gentle value noise in time: sum of slow sines with incommensurate rates (never visibly loops)
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
@@ -147,8 +147,11 @@ void main() {
 }`;
 
 // opts.shadow: the sun's shadow map size (phones and tablets: 1024; it is redrawn every frame)
+// opts.glb: the model's bytes already downloaded (a promise of an ArrayBuffer, or of null: then it is fetched here)
+// opts.step: awaited between the parts of the build (stepper, gl3d.js)
 export async function createSat3D(canvas, crtCanvas, opts) {
   const O = opts || {};
+  const step = stepper(O);
   const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -158,8 +161,8 @@ export async function createSat3D(canvas, crtCanvas, opts) {
   // the sun's shadows: the bus shades the wings' roots, the antennas shade the bus
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  await step();
   // reflections: space, the Earth and the sun (ENV_FRAG), so the foil and the cells reflect where they are
-  const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   const envSky = new THREE.Mesh(
     new THREE.SphereGeometry(10, 64, 32),
@@ -171,7 +174,7 @@ export async function createSat3D(canvas, crtCanvas, opts) {
     })
   );
   envScene.add(envSky);
-  const envRT = pmrem.fromScene(envScene, 0);
+  const { pmrem, envRT } = await envMap(renderer, envScene, 0);
   envSky.geometry.dispose();
   envSky.material.dispose();
   scene.environment = envRT.texture;
@@ -210,12 +213,15 @@ export async function createSat3D(canvas, crtCanvas, opts) {
   const loader = new GLTFLoader();
   let gltf;
   try {
-    gltf = await loader.loadAsync('/journey/ssl1300-q.glb');
+    const buf = O.glb ? await O.glb : null;
+    await step();
+    gltf = buf ? await loader.parseAsync(buf, '/journey/') : await loader.loadAsync('/journey/ssl1300-q.glb');
   } catch (err) {
     // a failed load must not leave a live context behind
     free();
     throw err;
   }
+  await step();
   const model = gltf.scene;
   // the model's node scale (its positions are quantized to -1..1): the detail shaders work in the model's units
   const NS = new THREE.Vector3(1, 1, 1);
@@ -512,6 +518,6 @@ export async function createSat3D(canvas, crtCanvas, opts) {
   await prewarm(renderer, scene, camera, [crtFeed], () => {
     api.setSize(360, 360, 1, 180, 180, 300, false);
     api.frame(0, { mx: 0, my: 0, kick: 0, crt: true });
-  });
+  }, step);
   return api;
 }

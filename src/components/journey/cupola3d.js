@@ -8,20 +8,23 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { canvasFeed, prewarm } from './gl3d';
+import { canvasFeed, envMap, prewarm, stepper } from './gl3d';
 
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
 const FOV = 40;
 
-export async function createCupola(canvas, pageCanvas, patchCanvas) {
+// opts.step: awaited between the parts of the build (stepper, gl3d.js)
+export async function createCupola(canvas, pageCanvas, patchCanvas, opts) {
+  const step = stepper(opts);
   const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  await step();
   const room = new RoomEnvironment();
-  const envRT = pmrem.fromScene(room, 0.04);
+  const { pmrem, envRT } = await envMap(renderer, room, 0.04);
+  await step();
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.18;
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 20000);
@@ -486,6 +489,6 @@ export async function createCupola(canvas, pageCanvas, patchCanvas) {
   const W0 = 480, H0 = 480, win0 = { x: 340, y: 230, r: 70 }, clip0 = { x: 150, y: 240, h: 260 };
   api.setSize(W0, H0, 1, win0, clip0, 1);
   buildFrame(W0, H0, win0.x, win0.y, win0.r);
-  await prewarm(renderer, scene, camera, [pageFeed], () => api.frame(0, { mx: 0, my: 0, kick: 0, dawn: 0, page: true, patch: true, pen: null }));
+  await prewarm(renderer, scene, camera, [pageFeed], () => api.frame(0, { mx: 0, my: 0, kick: 0, dawn: 0, page: true, patch: true, pen: null }), step);
   return api;
 }

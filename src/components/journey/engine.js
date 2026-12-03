@@ -819,10 +819,10 @@ export class JourneyEngine {
     this.floatSat(G, dt);
     drawCRT(this, dt, 1);
   }
-  // the 3D satellite (three.js, ~150 KB) loads only when the satellite is first near, with WebGL and full motion;
-  // until it is ready (or if it fails) the 2D photo stays on wide screens, the card everywhere else
+  // the 3D satellite (three.js, ~150 KB, and its model, prefetch3D) loads with WebGL and full motion (ahead3D, or when
+  // the satellite is near); until it is ready (or if it fails) the 2D photo stays on wide screens, the card elsewhere
   sat3DLoad(now) {
-    if (this.s3dTried || !this.can3D() || !this.satGl || !(now || this.calm3D())) return;
+    if (this.s3dTried || !this.can3D() || !this.satGl || !(now || this.calm3D())) return this.s3dP;
     this.s3dTried = true;
     // The screen's texture canvas is made at its final size and painted with the tube's dark: three.js sizes the
     // texture's GPU storage on its first upload, so a canvas that grew afterwards (it used to be sized on the first
@@ -837,8 +837,11 @@ export class JourneyEngine {
     oc.fillRect(0, 0, off.width, off.height);
     // phones and tablets: a lighter shadow map (the sun's shadows are redrawn every frame)
     const lite = this.small();
-    import('./sat3d')
-      .then((m) => m.createSat3D(this.satGl, off, { shadow: lite ? 1024 : 2048 }))
+    // (the model downloaded during the opening, if it was: prefetch3D; its bytes are let go once it is built)
+    const glb = this.glbP || null;
+    this.glbP = null;
+    return (this.s3dP = import('./sat3d')
+      .then((m) => m.createSat3D(this.satGl, off, { shadow: lite ? 1024 : 2048, glb: glb, step: () => this.pause3D(3) }))
       .then((o) => {
         if (this.dead) return o.dispose();
         if (!this.crtCv2d) this.crtCv2d = this.crtCv;
@@ -849,7 +852,7 @@ export class JourneyEngine {
       .catch((err) => {
         // stays on the 2D photo
         if (typeof console !== 'undefined') console.warn('[sat3d]', err && err.message ? err.message : err);
-      });
+      }));
   }
   // ---------------------------------------------------------------- site station: the balloon (site3d.js, screen.js)
   // With WebGL and full motion, a weather balloon carries a phone whose screen is the live site; like the satellite it
@@ -1011,7 +1014,7 @@ export class JourneyEngine {
     this.c3dPt = false;
   }
   cup3DLoad(now) {
-    if (this.c3dTried || !this.cupGl || !(now || this.calm3D())) return;
+    if (this.c3dTried || !this.cupGl || !(now || this.calm3D())) return this.c3dP;
     this.c3dTried = true;
     // the pen's handwriting face (layout.tsx, --font-hand): asked for now, the page redraws once it is in
     try {
@@ -1027,15 +1030,15 @@ export class JourneyEngine {
     pt.width = pt.height = 512;
     this.pageCv = pg;
     this.patchCv = pt;
-    import('./cupola3d')
-      .then((m) => m.createCupola(this.cupGl, pg, pt))
+    return (this.c3dP = import('./cupola3d')
+      .then((m) => m.createCupola(this.cupGl, pg, pt, { step: () => this.pause3D(4) }))
       .then((o) => {
         if (this.dead) return o.dispose();
         this.c3d = o;
       })
       .catch((err) => {
         if (typeof console !== 'undefined') console.warn('[cupola3d]', err && err.message ? err.message : err);
-      });
+      }));
   }
   // A 3D object is built (three.js's chunk, its WebGL context, its environment map, its model) while the page rests:
   // building it is a long task and a pause of the GPU, which in the middle of a scroll reads as a hitch. It still loads
@@ -1043,24 +1046,76 @@ export class JourneyEngine {
   calm3D() {
     return !this.anim && !this.down && performance.now() - (this.scT || 0) > 300;
   }
+  // All three 3D objects are ready before the visitor reaches them, not only the one a station ahead. During the
+  // opening, only what costs the page nothing: the satellite's model (4 MB) downloads once the stage's own textures are
+  // in (never competing with them), with low priority, unless the visitor asked to save data.
+  prefetch3D() {
+    if (this.glbP !== undefined) return;
+    this.glbP = null;
+    if (!this.can3D() || typeof fetch !== 'function') return;
+    try {
+      if (navigator.connection && navigator.connection.saveData) return;
+    } catch (e) {
+      /* no hint: download it */
+    }
+    this.glbP = fetch('/journey/ssl1300-q.glb', { priority: 'low' })
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .catch(() => null);
+  }
+  // Building them is main-thread work (~140 ms for the balloon, ~110 ms for the satellite, ~75 ms for the Cupola on a
+  // fast PC; several times that on a weak phone), and the opening is drawn frame by frame by that same thread: built
+  // while the logo was being written, they froze it for up to ~0.6 s and held the stage back by two seconds
+  // (measured). So they start once the logo is in place (4.15 s into the opening, when only the dark veil's last fade
+  // is left; once it is gone, if it was skipped) and go on at rest: one after the other, nearest station first, each
+  // in short steps with a frame between them (pause3D). The stations' own triggers stay (a station on screen builds
+  // its object at once).
+  ahead3D() {
+    if (this.a3 || this.dead || !this.can3D()) return;
+    if (this.state.intro && !(this.it0 && !this.skipping && performance.now() - this.it0 >= 4150)) return;
+    this.a3 = true;
+    const at = this.k >= 0 ? this.POS[this.k] : 0;
+    const objs = [[1, () => this.site3DLoad(true)], [3, () => this.sat3DLoad(true)]];
+    if (this.comecarV === 'cupula') objs.push([4, () => this.cup3DLoad(true)]);
+    objs.sort((a, b) => Math.abs(this.POS[a[0]] - at) - Math.abs(this.POS[b[0]] - at));
+    (async () => {
+      for (const [st, load] of objs) {
+        await this.pause3D(st);
+        if (this.dead) return;
+        await load();
+      }
+    })();
+  }
+  // Before each object and between the parts of its build (stepper, gl3d.js): after the next frame, so each part is a
+  // task of its own with a frame drawn between them; while the visitor scrolls, only the object whose station is on
+  // screen goes on (it is needed now), the others wait for the page to rest.
+  pause3D(st) {
+    return new Promise((res) => {
+      const f = () => {
+        if (this.dead || (this.vis && this.vis[st] > 0) || this.calm3D()) setTimeout(res, 0);
+        else requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+  }
   // three.js (shared with the satellite's chunk) and the balloon load only with WebGL and full motion; until it is
   // ready (or if it fails) the station is its text column
+  // (each load returns its promise, settled when the object is in or has failed: ahead3D waits for it)
   site3DLoad(now) {
-    if (this.s3sTried || !this.siteGl || !(now || this.calm3D())) return;
+    if (this.s3sTried || !this.siteGl || !(now || this.calm3D())) return this.s3sP;
     this.s3sTried = true;
     const ph = document.createElement('canvas');
     ph.width = 624;
     ph.height = 1350;
     this.phoneCv = ph;
-    import('./site3d')
-      .then((m) => m.createBalloon(this.siteGl, ph))
+    return (this.s3sP = import('./site3d')
+      .then((m) => m.createBalloon(this.siteGl, ph, { step: () => this.pause3D(1) }))
       .then((o) => {
         if (this.dead) return o.dispose();
         this.s3s = o;
       })
       .catch((err) => {
         if (typeof console !== 'undefined') console.warn('[site3d]', err && err.message ? err.message : err);
-      });
+      }));
   }
   // The satellite floats in orbit, the way things do up there: a very slow, steady drift and tumble (long, gentle
   // sines that never visibly loop) and a light lean toward the pointer that eases in with a lag of 1.4 s, like
@@ -2214,6 +2269,11 @@ export class JourneyEngine {
     this.updateScene(P, G, dt);
     this.lastG = G;
     this.drawFx(G, dt);
+    // the 3D objects, prepared ahead (prefetch3D, ahead3D)
+    if (live) {
+      this.prefetch3D();
+      this.ahead3D();
+    }
     if (hud && now - hud.t0 >= 500) this.hudShow(now);
   };
 

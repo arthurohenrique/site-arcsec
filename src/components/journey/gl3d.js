@@ -62,11 +62,58 @@ export function canvasFeed(renderer, canvas, opts) {
 // three.js otherwise compiles on first use, which froze the page for ~1 s each time an object first came into view),
 // then one frame is drawn into the still hidden canvas, so the geometry, the textures and the shadow pass are on the GPU
 // too. `draw` sets a provisional size and draws that frame (the object's own setSize and frame, with dt = 0).
-export async function prewarm(renderer, scene, camera, feeds, draw) {
+// `step` (optional) is awaited before that frame, which is a step of its own (see stepper).
+export async function prewarm(renderer, scene, camera, feeds, draw, step) {
   try {
     await Promise.all([renderer.compileAsync(scene, camera)].concat((feeds || []).map((f) => renderer.compileAsync(f.quad, f.cam))));
   } catch (e) {
     /* compiled on first use instead */
   }
+  if (step) await step();
   draw();
+}
+
+// The environment map (PMREM, for the reflections): three.js compiles its shaders on the spot, as it draws, and on a
+// first visit (no shader cache yet) that alone froze the page for ~330 ms on a fast PC. Here its programs are compiled
+// first, off the main thread, as prewarm does for the scene: the PMREM's own materials are made without drawing
+// anything (PMREMGenerator's internal steps, three.js r187, with the drawing left out) and compiled with compileAsync
+// for a cube target, as fromScene draws them; so is the scene it captures. fromScene then finds every program ready
+// and draws the same map as before. If any of that fails (another three.js), fromScene compiles them itself, as before.
+export async function envMap(renderer, scene, sigma) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const rt = new THREE.WebGLCubeRenderTarget(16, { type: THREE.HalfFloatType });
+  const prev = renderer.getRenderTarget();
+  try {
+    const cam = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
+    const mats = [];
+    pmrem._renderCube = (target, lod, m) => { if (mats.indexOf(m) < 0) mats.push(m); };
+    let jobs;
+    try {
+      pmrem._setSize(256);
+      const dry = pmrem._allocateTarget();
+      pmrem._getSourceTarget(true);
+      if (sigma > 0) pmrem._blur(dry, sigma);
+      pmrem._applyPMREM(dry);
+      dry.dispose();
+      // (with a render target set, three.js compiles for it: linear output, no tone mapping, as fromScene draws)
+      renderer.setRenderTarget(rt);
+      jobs = [renderer.compileAsync(scene, cam)].concat(mats.map((m) => renderer.compileAsync(new THREE.Mesh(pmrem._boxMesh.geometry, m), cam)));
+    } finally {
+      delete pmrem._renderCube;
+      renderer.setRenderTarget(prev);
+    }
+    await Promise.all(jobs);
+  } catch (e) {
+    /* compiled by fromScene instead */
+  }
+  rt.dispose();
+  return { pmrem: pmrem, envRT: pmrem.fromScene(scene, sigma) };
+}
+
+// Building an object is a pause of the main thread (its WebGL context, its environment map, its geometry, its first
+// frame: ~140 ms in all for the balloon on a fast PC, several times that on a weak phone). The engine passes a `step`
+// that resolves after the next frame (and not while the visitor scrolls), awaited between those parts, so each is a
+// short task of its own with frames drawn between them. Without one, the parts follow each other at once.
+export function stepper(opts) {
+  return (opts && opts.step) || (() => Promise.resolve());
 }
