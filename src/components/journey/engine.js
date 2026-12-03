@@ -413,6 +413,21 @@ export class JourneyEngine {
   can3D() {
     return !this.reduce && !this.legacy;
   }
+  // A station whose 3D object is coming takes its 3D layout from the start (the cards and the 2D photo it replaces
+  // stay out), while the object is still being built: the old elements never show for a moment and flick over to it.
+  // They come back only if it fails to build.
+  want3D(obj, failed) {
+    return !!obj || (this.can3D() && !failed);
+  }
+  // An object that comes in while its station is on screen (the visitor got there before it was ready) fades in,
+  // instead of popping up; one that was ready before (the usual case) arrives with the page, as always.
+  in3D(cv, st) {
+    if (!cv || !this.vis || !(this.vis[st] > 0)) return;
+    cv.classList.remove('in3d');
+    void cv.offsetWidth;
+    cv.classList.add('in3d');
+    cv.addEventListener('animationend', () => cv.classList.remove('in3d'), { once: true });
+  }
   // phones and tablets (a screen off the wide layout, or a touch screen): lighter 3D where it is cheap to be
   small() {
     try {
@@ -744,11 +759,13 @@ export class JourneyEngine {
     // (off the wide layout, only the 3D satellite: the 2D photo would be too small to read; the card stays instead)
     let on = (this.isWide(W, H) || (!!this.s3d && this.can3D())) && G.Rc > 0 && T.hs.length > 4;
     // the card with the conversation steps aside for the 3D satellite (journey.css: off the wide layout, where the
-    // card is in the station's flow; on wide screens it is never shown)
-    const a3 = !!this.s3d;
+    // card is in the station's flow; on wide screens it is never shown), and the 2D photo too: from the start, while
+    // the 3D one is still on its way (want3D), so neither shows for a moment before it and flicks over to it
+    const a3 = this.want3D(this.s3d, this.s3dFail) && !!this.satGl;
     if (a3 !== this.agGone) {
       this.agGone = a3;
       if (this.rootEl) this.rootEl.classList.toggle('agent3d', a3);
+      if (this.sat1) this.sat1.classList.toggle('w3', a3);
     }
     let s = 0;
     if (on) {
@@ -848,9 +865,11 @@ export class JourneyEngine {
         this.crtCv = off;
         this.s3d = o;
         if (this.sat1) this.sat1.classList.add('gl');
+        this.in3D(this.satGl, 3);
       })
       .catch((err) => {
-        // stays on the 2D photo
+        // back to the 2D photo (and the card)
+        this.s3dFail = true;
         if (typeof console !== 'undefined') console.warn('[sat3d]', err && err.message ? err.message : err);
       }));
   }
@@ -889,7 +908,7 @@ export class JourneyEngine {
       if (this.siteW) this.siteW.style.visibility = show ? 'visible' : 'hidden';
     }
     // (the balloon is in: on an upright phone, a veil behind the title keeps it legible over the latex; journey.css)
-    const gone = !!this.s3s && ok;
+    const gone = ok && this.want3D(this.s3s, this.s3sFail);
     if (gone !== this.siteGone) {
       this.siteGone = gone;
       if (this.rootEl) this.rootEl.classList.toggle('site3d', gone);
@@ -976,7 +995,7 @@ export class JourneyEngine {
       this.cupOn = show;
       this.cupW.style.visibility = show ? 'visible' : 'hidden';
     }
-    const gone = ok && !!this.c3d;
+    const gone = ok && this.want3D(this.c3d, this.c3dFail);
     if (gone !== this.cupGone) {
       this.cupGone = gone;
       if (this.rootEl) this.rootEl.classList.toggle('cupola', gone);
@@ -1035,8 +1054,11 @@ export class JourneyEngine {
       .then((o) => {
         if (this.dead) return o.dispose();
         this.c3d = o;
+        this.in3D(this.cupGl, 4);
       })
       .catch((err) => {
+        // back to the card
+        this.c3dFail = true;
         if (typeof console !== 'undefined') console.warn('[cupola3d]', err && err.message ? err.message : err);
       }));
   }
@@ -1112,8 +1134,10 @@ export class JourneyEngine {
       .then((o) => {
         if (this.dead) return o.dispose();
         this.s3s = o;
+        this.in3D(this.siteGl, 1);
       })
       .catch((err) => {
+        this.s3sFail = true;
         if (typeof console !== 'undefined') console.warn('[site3d]', err && err.message ? err.message : err);
       }));
   }
@@ -2512,7 +2536,7 @@ export class JourneyEngine {
       }
     });
     this.layers = null;
-    if (this.sat1) this.sat1.classList.remove('gl');
+    if (this.sat1) this.sat1.classList.remove('gl', 'w3');
     if (this.rootEl) this.rootEl.classList.remove('site3d', 'cupola');
   }
   // values the React markup binds to (everything else is driven imperatively, frame by frame)

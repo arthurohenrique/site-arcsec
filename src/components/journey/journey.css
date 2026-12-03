@@ -181,7 +181,7 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .also .al{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,0.6);margin-right:4px;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
 .also .c{padding:5px 12px;border-radius:9999px;background:rgba(11,15,33,0.55);border:1px solid rgba(255,255,255,0.16);color:rgba(255,255,255,0.86);font-size:12.5px;backdrop-filter:blur(6px);white-space:nowrap}
 
-.satw{position:absolute;left:0;top:0;z-index:2;will-change:transform}
+.satw{position:absolute;left:0;top:0;z-index:2;will-change:transform;visibility:hidden}
 .satw .sc{transform:none}
 
 /* Site: the weather balloon carrying the phone with the live site on its screen (engine.js siteFrame, site3d.js,
@@ -416,6 +416,12 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .satw .sat-gl{position:absolute;left:0;top:0;display:none;pointer-events:none}
 .satw.gl .sat-gl{display:block}
 .satw.gl .sc{display:none}
+/* o satélite 3D a caminho (engine.js want3D): a imagem 2D já fica fora, para nunca aparecer por um instante antes dele */
+.satw.w3 .sc{display:none}
+/* um objeto 3D que fica pronto com a estação já na tela entra num fade (engine.js in3D) */
+.in3d{animation:in3d .45s ease-out both}
+@keyframes in3d{from{opacity:0}}
+@media (prefers-reduced-motion: reduce){.in3d{animation:none}}
 /* Agente de IA em tela larga: o selo e o título; o satélite ocupa a seção (a lista e o card da conversa ficam no
    celular). */
 @media (min-width: 900px) and (min-height: 501px){
