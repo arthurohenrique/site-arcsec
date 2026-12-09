@@ -1,8 +1,8 @@
-// Balão de sondagem da estação Site (three.js, carregado sob demanda pelo motor: engine.js, siteFrame).
-// Um balão de látex sobe pelo mar de nuvens levando, sob o paraquedas, um celular cuja tela é o site vivo
-// (screen.js). O celular pendura como um pêndulo amortecido e gira devagar na linha; o vento e a rolagem o fazem
-// balançar e assentar. Tudo é geometria feita aqui (sem modelos baixados). Luz: o sol alto à esquerda, como no céu
-// do palco, e o branco do mar de nuvens vindo de baixo.
+// Balão de sondagem da estação Agente de IA (three.js, carregado sob demanda pelo motor: engine.js, balloonFrame).
+// Um balão de látex sobe levando, sob o paraquedas, um celular cuja tela é a conversa viva do agente (chat.js). O
+// celular pendura como um pêndulo amortecido e gira devagar na linha; o vento e a rolagem o fazem balançar e
+// assentar. Tudo é geometria feita aqui (sem modelos baixados). Luz: o sol alto à esquerda, como no céu do palco, e
+// um branco suave vindo de baixo.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -145,10 +145,10 @@ export async function createBalloon(canvas, phoneCanvas, opts) {
   const bandG = new THREE.ExtrudeGeometry(rrShape(PW - 2 * BV, PH - 2 * BV, PR - BV), { depth: PD - 2 * BV, bevelEnabled: true, bevelThickness: BV, bevelSize: BV, bevelSegments: 6, curveSegments: 20 });
   bandG.translate(0, 0, -(PD - 2 * BV) / 2);
   phone.add(new THREE.Mesh(bandG, titanium));
-  // the live site, redrawn up to 30 times a second: fed through RGBA8 (gl3d.js)
+  // the agent's live chat, redrawn up to 30 times a second: fed through RGBA8 (gl3d.js)
   const feed = canvasFeed(S.renderer, phoneCanvas, { mip: true, aniso: 8 });
   const tex = feed.texture;
-  // the screen keeps the page's 390 x 844; the black border round it is thin and even
+  // the screen keeps the chat's 390 x 844; the black border round it is thin and even
   const sh = PH - 0.032, sw = sh * (390 / 844);
   const front = new THREE.Mesh(roundRectGeo(PW - 0.008, PH - 0.008, PR - 0.004), new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.18 }));
   front.position.z = PD / 2 + 0.0004;

@@ -1,8 +1,10 @@
 // Tela viva da estação Site: o site do tipo em foco desenhado num canvas como uma página de verdade. Ela carrega em
-// etapas (o layout primeiro, depois textos e fotos), rola até o botão principal, recebe um toque e mostra a resposta.
-// Serve à tela do celular do balão (modo 'm', retrato, com barra de status e de endereço). Os modos 'c' e 'd' eram da
-// janela de navegador do antigo card da estação, que saiu: hoje ninguém os chama. As empresas são as mesmas dos depoimentos de exemplo; textos, preços e números são
-// fictícios, e a barra de endereço leva o rótulo "simulação". As "fotos" são ilustrações desenhadas aqui (sem asset).
+// etapas (o layout primeiro, depois textos e fotos), rola até o botão principal, recebe um clique (ou um toque) e mostra
+// a resposta. Serve ao monitor do satélite (modo 'd': o layout de computador numa janela de navegador, com a barra de
+// endereço). O modo 'm' (retrato, com barra de status e de endereço) era do celular do balão, que hoje mostra o agente
+// de IA (chat.js), e o 'c' do antigo card da estação: ficam prontos, mas hoje ninguém os chama. As empresas são as
+// mesmas dos depoimentos de exemplo; textos, preços e números são fictícios, e a barra de endereço leva o rótulo
+// "simulação". As "fotos" são ilustrações desenhadas aqui (sem asset).
 // O motor chama drawScreen() a cada quadro em que a tela aparece; ela redesenha a no máximo 30 quadros por segundo.
 
 const cl = (v) => Math.max(0, Math.min(1, v));
@@ -17,7 +19,7 @@ export const SITES = [
   { dom: 'colegiohorizonte.com.br', res: 'Visita solicitada' }
 ];
 
-function rr(c, x, y, w, h, r) {
+export function rr(c, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
   c.beginPath();
   c.moveTo(x + r, y);
@@ -285,7 +287,7 @@ const PHOTO = {
 };
 
 // ---------------------------------------------------------------- small icons
-function ico(c, kind, x, y, s, col) {
+export function ico(c, kind, x, y, s, col) {
   c.save();
   c.translate(x, y);
   c.strokeStyle = col;
@@ -732,10 +734,10 @@ function build(ty, m, font, k, VH) {
 // one loop: load, scroll to the button, tap, answer, back to the top. The station's tour moves on to the next kind of
 // site when a loop ends (E.scrDone), so a switch never cuts the scroll, the tap or the answer.
 export const TOUR = 9.2;
-// mode: 'm' the phone of the balloon (with its status and address bars), 'c' a narrow card (the phone layout, no
-// chrome: the card has its own address bar), 'd' a wide card (the desktop layout)
+// mode: 'd' the satellite's monitor (the desktop layout in a browser window, with its address bar), 'm' a phone (with
+// its status and address bars), 'c' a narrow card (the phone layout, no chrome: the card has its own address bar)
 export function drawScreen(E, cv, mode, dt) {
-  const m = mode !== 'd', chromeOn = mode === 'm';
+  const m = mode !== 'd', chromeOn = mode !== 'c';
   const st = cv._st || (cv._st = { ty: -1, t: 0, acc: 1, pages: {}, fk: '' });
   const ty = E.ty | 0;
   if (st.ty !== ty) {
@@ -754,7 +756,7 @@ export function drawScreen(E, cv, mode, dt) {
   st.acc = 0;
   const c = cv.getContext('2d');
   const LW = m ? 390 : 1100, k = cv.width / LW, LH = cv.height / k;
-  const top = chromeOn ? 96 : 0, VH = LH - top;
+  const top = chromeOn ? (m ? 96 : CHD) : 0, VH = LH - top;
   // the page cache follows the font: pages drawn before the web font loaded are redrawn once it is in
   const fk = (typeof document !== 'undefined' && document.fonts && document.fonts.status) || '';
   if (fk !== st.fk) {
@@ -869,7 +871,7 @@ export function drawScreen(E, cv, mode, dt) {
     const s = SITES[ty].res, fs = m ? 13 : 15;
     c.font = '600 ' + fs + 'px ' + (E.font || 'sans-serif');
     const tw = c.measureText(s).width + (m ? 58 : 66), th = m ? 44 : 50;
-    const x = (LW - tw) / 2, y = LH - (chromeOn ? 108 : m ? 14 : 40) - th + (1 - a) * 16;
+    const x = (LW - tw) / 2, y = LH - (!m ? 40 : chromeOn ? 108 : 14) - th + (1 - a) * 16;
     c.globalAlpha = a;
     c.fillStyle = 'rgba(22,24,30,0.94)';
     rr(c, x, y, tw, th, th / 2);
@@ -884,24 +886,24 @@ export function drawScreen(E, cv, mode, dt) {
     c.fillText(s, x + 42, y + th / 2 + fs * 0.36);
     c.globalAlpha = 1;
   }
-  if (chromeOn) chrome(c, E, ty, t);
+  if (chromeOn) (m ? chrome : chromeD)(c, E, ty, t);
   return true;
 }
 
-// the phone's own top: status bar, the island, the address bar with its loading line; the home bar at the bottom
-function chrome(c, E, ty, t) {
-  const font = E.font || 'sans-serif';
-  c.fillStyle = '#ffffff';
-  c.fillRect(0, 0, 390, 96);
+// A phone's status bar (the time, the island, signal, Wi-Fi and battery) on bg, in fg: 390 wide, 50 tall. Shared with
+// the agent's chat on the balloon's phone (chat.js).
+export function statusBar(c, font, bg, fg) {
+  c.fillStyle = bg;
+  c.fillRect(0, 0, 390, 50);
   c.fillStyle = '#0b0b0c';
   rr(c, 136, 11, 118, 34, 17);
   c.fill();
-  c.fillStyle = '#111';
+  c.fillStyle = fg;
   c.font = '600 15px ' + font;
   c.textAlign = 'center';
   c.fillText('9:41', 64, 34);
   [0, 1, 2, 3].forEach((i) => c.fillRect(290 + i * 5.5, 32 - (i + 1) * 2.6, 3.6, (i + 1) * 2.6));
-  c.strokeStyle = '#111';
+  c.strokeStyle = fg;
   c.lineWidth = 2;
   [0, 1].forEach((i) => {
     c.beginPath();
@@ -913,6 +915,77 @@ function chrome(c, E, ty, t) {
   c.stroke();
   c.fillRect(338, 25.5, 17, 7.5);
   c.fillRect(361.5, 27, 1.8, 4.5);
+}
+// the home bar at a phone's foot
+export function homeBar(c, col) {
+  c.fillStyle = col;
+  rr(c, 128, 830, 134, 5, 2.5);
+  c.fill();
+}
+// the address bar's loading line: quickly to a third, then on to the end; it fades once the page is in
+function loadLine(c, t, y, w) {
+  if (t >= 1.9) return;
+  const p = t < 0.22 ? eo(t / 0.22) * 0.35 : 0.35 + eo((t - 0.22) / 1.2) * 0.65;
+  c.globalAlpha = 1 - sm((t - 1.45) / 0.4);
+  c.fillStyle = '#2f6fed';
+  c.fillRect(0, y, w * p, 3);
+  c.globalAlpha = 1;
+}
+
+// The monitor's browser window (desktop layout, 1100 wide): the window's three buttons, back and forward, the address
+// bar (the lock, the domain, the "simulação" label) and its loading line. A little larger than a real one: the
+// monitor shows the page at about a third of its size.
+const CHD = 64;
+function chromeD(c, E, ty, t) {
+  const font = E.font || 'sans-serif', W = 1100, H = CHD, my = H / 2;
+  c.fillStyle = '#eceef2';
+  c.fillRect(0, 0, W, H);
+  c.fillStyle = '#d3d7de';
+  c.fillRect(0, H - 1, W, 1);
+  ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => {
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(30 + i * 26, my, 8, 0, Math.PI * 2);
+    c.fill();
+  });
+  c.strokeStyle = '#5d636e';
+  c.lineWidth = 2.6;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  [[132, -1], [166, 1]].forEach((a) => {
+    c.beginPath();
+    c.moveTo(a[0] - a[1] * 5, my - 9);
+    c.lineTo(a[0] + a[1] * 5, my);
+    c.lineTo(a[0] - a[1] * 5, my + 9);
+    c.stroke();
+  });
+  const ax = 210, aw = 720, ah = 42, cx = ax + aw / 2;
+  c.fillStyle = '#ffffff';
+  rr(c, ax, my - ah / 2, aw, ah, ah / 2);
+  c.fill();
+  const dom = SITES[ty].dom;
+  c.font = '500 19px ' + font;
+  const dw = c.measureText(dom).width;
+  ico(c, 'lock', cx - dw / 2 - 12, my - 1, 18, '#4a4f58');
+  c.fillStyle = '#1d1f24';
+  c.textAlign = 'center';
+  c.fillText(dom, cx + 6, my + 6.5);
+  c.font = '700 12px ' + font;
+  if ('letterSpacing' in c) c.letterSpacing = '1.2px';
+  c.fillStyle = '#8d929c';
+  c.textAlign = 'right';
+  c.fillText('SIMULAÇÃO', ax + aw - 22, my + 4.5);
+  if ('letterSpacing' in c) c.letterSpacing = '0px';
+  c.textAlign = 'left';
+  loadLine(c, t, H - 3, W);
+}
+
+// the phone's own top: status bar, the island, the address bar with its loading line; the home bar at the bottom
+function chrome(c, E, ty, t) {
+  const font = E.font || 'sans-serif';
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, 390, 96);
+  statusBar(c, font, '#ffffff', '#111');
   c.fillStyle = '#eff0f3';
   rr(c, 12, 50, 366, 38, 12);
   c.fill();
@@ -929,14 +1002,6 @@ function chrome(c, E, ty, t) {
   c.textAlign = 'right';
   c.fillText('SIMULAÇÃO', 366, 72);
   if ('letterSpacing' in c) c.letterSpacing = '0px';
-  if (t < 1.9) {
-    const p = t < 0.22 ? eo(t / 0.22) * 0.35 : 0.35 + eo((t - 0.22) / 1.2) * 0.65;
-    c.globalAlpha = 1 - sm((t - 1.45) / 0.4);
-    c.fillStyle = '#2f6fed';
-    c.fillRect(0, 93, 390 * p, 3);
-    c.globalAlpha = 1;
-  }
-  c.fillStyle = 'rgba(17,17,17,0.85)';
-  rr(c, 128, 830, 134, 5, 2.5);
-  c.fill();
+  loadLine(c, t, 93, 390);
+  homeBar(c, 'rgba(17,17,17,0.85)');
 }

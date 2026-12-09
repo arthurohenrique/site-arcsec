@@ -183,8 +183,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .satw{position:absolute;left:0;top:0;z-index:2;will-change:transform;visibility:hidden}
 .satw .sc{transform:none}
 
-/* Site: the weather balloon carrying the phone with the live site on its screen (engine.js siteFrame, site3d.js,
-   screen.js), with WebGL and full motion */
+/* Agente de IA: the weather balloon carrying the phone with the agent's live chat on its screen (engine.js balloonFrame,
+   site3d.js, chat.js), with WebGL and full motion. The satellite (.satw) is the Site station's in 3D (its monitor shows
+   the site: satFrame, sat3d.js, screen.js) and the Agent station's 2D photo without it */
 .sitew{position:absolute;inset:0;z-index:2;pointer-events:none;visibility:hidden;overflow:hidden}
 .site-gl{position:absolute;left:0;top:0;display:block}
 
@@ -422,11 +423,52 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .in3d{animation:in3d .45s ease-out both}
 @keyframes in3d{from{opacity:0}}
 @media (prefers-reduced-motion: reduce){.in3d{animation:none}}
-/* Agente de IA em tela larga: o selo e o título; o satélite ocupa a seção (a lista e o card da conversa ficam no
-   celular). */
+/* Agente de IA em tela larga: o selo e o título; o balão (ou, sem 3D, o satélite em 2D) ocupa a seção (a lista e o
+   card da conversa ficam no celular). */
 @media (min-width: 900px) and (min-height: 501px){
   .s3 .caps,.s3 .also,.agt.p3{display:none}
 }
+/* Agente de IA com o balão: a telemetria do agente (engine.js howAt). Sem caixa, na língua do trilho da altitude: um
+   traço fino com nós, rótulos pequenos e espaçados, o relógio da missão. O nó da vez brilha e pulsa; os que já foram
+   ficam verdes, com o traço até eles aceso; os que vêm ficam apagados. Sem o 3D fica fora */
+.hw{display:none}
+.v2.agent3d .hw{display:block;position:relative;width:min(430px,100%);margin-top:12px}
+/* (sem caixa: só uma penumbra larga e leve atrás, sem borda que se veja, para o brilho do horizonte não apagar o texto) */
+.v2.agent3d .hw::before{content:'';position:absolute;left:-110px;right:-90px;top:-60px;bottom:-60px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(3,6,18,0.32) 0%,rgba(3,6,18,0.2) 45%,rgba(3,6,18,0.07) 75%,rgba(3,6,18,0) 100%)}
+.hw-h{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:9px;border-bottom:1px solid rgba(255,255,255,0.16)}
+.hw-l{display:inline-flex;align-items:center;gap:9px;font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,0.66);white-space:nowrap;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
+.hw-l i{display:block;width:6px;height:6px;border-radius:50%;background:#00D67A;box-shadow:0 0 8px rgba(0,214,122,0.9);animation:pls 1.6s ease-in-out infinite}
+/* o relógio da missão: quanto o agente levou até aqui */
+.hw-c{font-size:13px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
+.hw-k{display:block;margin:10px 0 4px;font-size:13px;font-weight:600;color:rgba(255,255,255,0.88);text-shadow:0 1px 10px rgba(2,3,10,0.9)}
+.hw ol{list-style:none;margin:0;padding:0}
+.hw li{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:10px;padding:7px 0;opacity:.5;transition:opacity .35s ease}
+.hw li.on{opacity:1}
+.hw li.ok{opacity:.8}
+/* o trilho: de cada nó até o próximo, aceso quando o de cima já foi */
+.hw li:not(:last-child)::before{content:'';position:absolute;left:11px;top:19px;bottom:-11px;width:1px;background:rgba(255,255,255,0.22);transition:background .35s ease,box-shadow .35s ease}
+.hw li.ok::before{background:#00D67A;box-shadow:0 0 6px rgba(0,214,122,0.7)}
+.hw-n{position:relative;grid-row:1 / 4;justify-self:center;align-self:start;width:7px;height:7px;margin-top:4px;box-sizing:border-box;border-radius:50%;border:1px solid rgba(255,255,255,0.5);background:#05070f;transition:all .3s ease}
+.hw li.on .hw-n{width:9px;height:9px;margin-top:3px;border-color:#fff;background:#fff;box-shadow:0 0 10px rgba(220,232,255,0.9)}
+.hw li.on .hw-n::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(0,214,122,0.9);animation:hwPing 1.4s ease-out infinite}
+.hw li.ok .hw-n{border-color:#00D67A;background:#00D67A;box-shadow:0 0 8px rgba(0,214,122,0.8)}
+@keyframes hwPing{from{transform:scale(.5);opacity:1}to{transform:scale(1.6);opacity:0}}
+/* o sistema que o agente usa e quando (T+), pequenos e espaçados como os rótulos do trilho */
+.hw-m{grid-column:2;display:flex;align-items:center;gap:7px;min-height:15px;font-size:9.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,0.6);white-space:nowrap;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
+.hw-m em{font-style:normal}
+.hw-m i{font-style:normal;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:rgba(255,255,255,0.5)}
+.hw-m i:not(:empty)::before{content:'·';margin-right:7px;color:rgba(255,255,255,0.35)}
+.hw li.on .hw-m em{color:#00D67A}
+.hw-t{grid-column:2;display:block;margin-top:2px;font-size:15px;font-weight:600;line-height:1.3;color:#fff;text-shadow:0 1px 10px rgba(2,3,10,0.9)}
+.hw-d{grid-column:2;display:block;margin-top:1px;font-size:13px;line-height:1.45;color:rgba(255,255,255,0.74);text-shadow:0 1px 8px rgba(2,3,10,0.9)}
+@media (max-height: 800px) and (min-width: 900px){
+  .v2.agent3d .hw{margin-top:6px}
+  .hw-k{margin-top:8px}
+  .hw li{padding:5px 0}
+  .hw-t{font-size:14px}
+  .hw-d{font-size:12.5px}
+}
+@media (prefers-reduced-motion: reduce){.hw-l i,.hw li.on .hw-n::after{animation:none}.hw li,.hw li::before,.hw-n{transition:none}}
 
 
 /* ---------------------------------------------------------------- peças das estações (JourneyExtras.tsx) */
@@ -498,23 +540,38 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 }
 
 /* ---------------------------------------------------------------- 3D no celular e no tablet em pé
-   Com WebGL e movimento completo, o balão, o satélite e a Cúpula também entram fora da tela larga (o satélite e a
+   Com WebGL e movimento completo, o satélite, o balão e a Cúpula também entram fora da tela larga (o balão e a
    Cúpula no lugar do card): o texto e as abas ficam em cima (no celular deitado, à esquerda) e o objeto ocupa o que
    sobra da estação (engine.js box3D). Sem o 3D (sem WebGL, movimento reduzido) os cards do Agente e do Começar
    continuam como estão; o Site não tem card. */
 @media (max-width: 899px), (max-height: 500px) and (orientation: landscape){
-/* Site: os tipos de site na coluna do texto, em grade (o balão ocupa o que sobra da estação) */
+/* Site: os tipos de site na coluna do texto, em grade (o satélite ocupa o que sobra da estação) */
 .v2 .tylist{display:grid}
 .v2 .tylist .tk.on b{color:#0b0f21}
-/* Agente: o satélite só em 3D (a foto 2D ficaria pequena demais); o card com a conversa sai para ele */
+/* Site: o satélite só em 3D (a foto 2D ficaria pequena demais). Agente: o card com a conversa sai para o balão */
 .satw.gl{display:block}
 .v2.agent3d .p3{display:none}
+/* Agente: da telemetria, só o passo da vez, numa pílula como a da altitude sob as abas */
+.v2.agent3d .hw{width:100%;box-sizing:border-box;margin-top:2px;padding:8px 14px 9px;border-radius:14px;background:rgba(5,8,20,0.66);border:1px solid rgba(255,255,255,0.14);backdrop-filter:blur(6px)}
+.hw-h,.hw-k,.v2.agent3d .hw::before{display:none}
+.hw li{display:none;padding:0}
+.hw li.cur{display:grid;grid-template-columns:12px minmax(0,1fr) auto;column-gap:10px;opacity:1}
+.hw li::before{display:none}
+.hw-n{grid-row:1;margin-top:6px}
+.hw li.on .hw-n{margin-top:5px}
+.hw-t{grid-column:2;grid-row:1;margin:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hw-m{grid-column:3;grid-row:1;justify-self:end}
+.hw-m i{display:none}
+.hw-d{grid-column:2 / 4;grid-row:2;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Começar: a Cúpula; o botão já vem para a coluna do texto (.s4cta) */
 .v2.cupola .p4{display:none}
 }
-/* em pé, o balão sobe por trás do título: um véu escuro e suave atrás do texto o mantém legível sobre o látex claro */
+/* celular muito baixo: os passos do agente saem e o balão fica com a altura */
+@media (max-width: 899px) and (max-height: 600px) and (orientation: portrait){.v2.agent3d .hw{display:none}}
+/* em pé, o balão do Agente sobe por trás do título: um véu escuro e suave atrás do texto o mantém legível sobre o
+   látex claro */
 @media (max-width: 899px) and (orientation: portrait){
-.v2.site3d .s1 .tb::before{content:'';position:absolute;left:-16px;right:-16px;top:-96px;bottom:-36px;z-index:-1;pointer-events:none;
+.v2.agent3d .s3 .tb::before{content:'';position:absolute;left:-16px;right:-16px;top:-96px;bottom:-36px;z-index:-1;pointer-events:none;
   background:linear-gradient(180deg,rgba(3,6,18,0.5) 0%,rgba(3,6,18,0.4) 62%,rgba(3,6,18,0) 100%)}
 }
 /* celular baixo ou deitado na Cúpula: o atalho secundário "ou fale antes com o nosso agente" sai e devolve a altura à

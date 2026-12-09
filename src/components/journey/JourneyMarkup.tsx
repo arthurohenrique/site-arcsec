@@ -42,10 +42,11 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
             </g>
           </svg>
         </div>
-        {/* o satélite da estação Agente de IA fica fora das seções: ele não some no fade entre elas, a câmera chega até
-            ele vindo da Segurança e passa por ele a caminho do Começar (engine: satFrame) */}
+        {/* o satélite fica fora das seções: ele não some no fade entre elas, sobe com a página ao chegar e sai por cima
+            ao seguir. Em 3D é da estação Site, com o site vivo no monitor; sem 3D, a imagem 2D fica no Agente de IA, com
+            a saída do agente no CRT (engine: satFrame) */}
         <div ref={r("satRef")} className="satw a" aria-hidden="true">
-          {/* o satélite em 3D (sat3d.js), quando houver WebGL; a imagem 2D abaixo fica como reserva */}
+          {/* o satélite em 3D (sat3d.js), quando houver WebGL; a imagem 2D abaixo fica como reserva no Agente de IA */}
           <canvas ref={r("satGlRef")} className="sat-gl"></canvas>
           <div className="sc">
             <div className="sat3d">
@@ -60,8 +61,8 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
             </div>
           </div>
         </div>
-        {/* o balão de sondagem da estação Site, com o celular que mostra o site vivo: fica fora das seções, como o
-            satélite (engine: siteFrame; site3d.js) */}
+        {/* o balão de sondagem da estação Agente de IA, com o celular que mostra a conversa do agente: fica fora das
+            seções, como o satélite (engine: balloonFrame; site3d.js, chat.js) */}
         <div ref={r("siteWRef")} className="sitew" aria-hidden="true">
           <canvas ref={r("siteGlRef")} className="site-gl"></canvas>
         </div>
@@ -179,6 +180,37 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
                   <span className="ct">Se antecipa</span>
                   <span className="cd">avisa antes do problema e chama a sua equipe</span>
                 </button>
+              </div>
+              {/* com o balão: a telemetria do agente. O que ele está fazendo a cada momento da conversa no celular, num
+                  trilho como o da altitude, com o sistema que ele usa e o relógio da missão (T+) (engine: setTask,
+                  buildEv, howAt). Em tela larga os quatro passos; fora dela, só o da vez. Sem o 3D fica fora (journey.css) */}
+              <div className="hw">
+                <div className="hw-h">
+                  <span className="hw-l">
+                    <i></i>
+                    Telemetria do agente
+                  </span>
+                  <span className="hw-c" data-k="hc">T+ 0,0 s</span>
+                </div>
+                <span className="hw-k" data-k="hk">01 · Atende 24 horas</span>
+                <ol>
+                  {[
+                    ["Entende o pedido", "WhatsApp", "Reconhece o cliente e o que ele quer: a 2ª via."],
+                    ["Consulta o ERP", "ERP", "Busca os boletos em aberto desse cliente."],
+                    ["Resolve na conversa", "WhatsApp", "Envia a 2ª via ali mesmo, às 23h40, sem fila."],
+                    ["Agenda o próximo passo", "Agenda", "Programa um lembrete para não haver atraso."],
+                  ].map((s, n) => (
+                    <li key={n} className={n ? "" : "cur"}>
+                      <span className="hw-n" aria-hidden="true"></span>
+                      <span className="hw-m">
+                        <em data-k={"hw" + n + "s"}>{s[1]}</em>
+                        <i data-k={"hw" + n + "c"}></i>
+                      </span>
+                      <b className="hw-t" data-k={"hw" + n + "t"}>{s[0]}</b>
+                      <span className="hw-d" data-k={"hw" + n + "d"}>{s[2]}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             </div>
             <div ref={r("p3Ref")} className="panel p3 agt">

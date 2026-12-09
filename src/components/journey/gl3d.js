@@ -2,7 +2,7 @@
 // stalling the GPU, and how a scene is made ready before its first visible frame.
 import * as THREE from 'three';
 
-// A live canvas (the phone's site, the agent's terminal, the checklist) as an sRGB texture, fed through a plain RGBA8
+// A live canvas (the monitor's site, the phone's chat, the checklist) as an sRGB texture, fed through a plain RGBA8
 // staging texture. Uploading a canvas straight into an sRGB texture (SRGB8_ALPHA8) leaves the browser's fast GPU copy
 // path: measured ~11 ms of GPU per upload of the phone's 624 x 1350 screen, 30 times a second. Into RGBA8 the same
 // upload is ~1.7 ms; one pass then decodes it into the sRGB texture (the GPU encodes it back on write), so the texture

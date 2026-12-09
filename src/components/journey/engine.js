@@ -8,6 +8,7 @@ import { STAGE_SPR, STAGE_INST } from './tables';
 import { drawBolide, drawLayers } from './bolide';
 import { crtLine, drawCRT } from './crt';
 import { drawScreen, TOUR } from './screen';
+import { chatLine, chatReset, drawChat } from './chat';
 import { drawChecklist, drawPatch } from './checklist';
 
 export class JourneyEngine {
@@ -136,27 +137,44 @@ export class JourneyEngine {
   ];
   // four things the agent does, each shown as one short conversation
   // beats: [kind, text, label at the foot of the beam, text while it runs]; kinds: in (customer), act (agent works), out (agent answers), next (next step)
+  // hw: what the agent is doing at each beat, beside the balloon's phone (howAt): [step, system it uses, how]
   TK = [
     { chn: 'WhatsApp · 23h40', cta: 'atender os seus clientes 24 horas por dia', b: [
       ['in', 'Oi! Preciso da segunda via do boleto.', 'WHATSAPP'],
       ['act', 'Consultou o financeiro no ERP', 'ERP', 'Consultando o financeiro no ERP…'],
       ['out', 'Pronto! Enviei a segunda via aqui na conversa.', 'WHATSAPP'],
-      ['next', 'Lembrete dois dias antes do vencimento.', 'LEMBRETE AGENDADO']] },
+      ['next', 'Lembrete dois dias antes do vencimento.', 'LEMBRETE AGENDADO']], hw: [
+      ['Entende o pedido', 'WhatsApp', 'Reconhece o cliente e o que ele quer: a 2ª via.'],
+      ['Consulta o ERP', 'ERP', 'Busca os boletos em aberto desse cliente.'],
+      ['Resolve na conversa', 'WhatsApp', 'Envia a 2ª via ali mesmo, às 23h40, sem fila.'],
+      ['Agenda o próximo passo', 'Agenda', 'Programa um lembrete para não haver atraso.']] },
     { chn: 'Chat do site', cta: 'qualificar os contatos que chegam pelo seu site', b: [
       ['in', 'Vocês fazem sistema sob medida?', 'SITE'],
       ['act', 'Entendeu a necessidade e registrou no CRM', 'CRM', 'Registrando o contato no CRM…'],
       ['out', 'Fazemos! Posso marcar uma conversa com o nosso time?', 'SITE'],
-      ['next', 'Reunião sugerida para amanhã, às 10h.', 'REUNIÃO SUGERIDA']] },
+      ['next', 'Reunião sugerida para amanhã, às 10h.', 'REUNIÃO SUGERIDA']], hw: [
+      ['Entende a intenção', 'Site', 'Percebe um possível cliente: sistema sob medida.'],
+      ['Registra no CRM', 'CRM', 'Cria o contato com a necessidade e a origem.'],
+      ['Qualifica e convida', 'Site', 'Confirma o serviço e propõe falar com o time.'],
+      ['Marca a reunião', 'Agenda', 'Vê a agenda do time e sugere um horário livre.']] },
     { chn: 'E-mail · equipe', cta: 'executar as tarefas repetitivas da sua equipe', b: [
       ['in', 'Preciso do relatório de vendas da semana.', 'E-MAIL'],
       ['act', 'Gerou o relatório no ERP', 'ERP', 'Gerando o relatório no ERP…'],
       ['out', 'Pronto! Já está no seu e-mail.', 'E-MAIL'],
-      ['next', 'Toda segunda, às 8h, ele chega sozinho.', 'ROTINA AGENDADA']] },
+      ['next', 'Toda segunda, às 8h, ele chega sozinho.', 'ROTINA AGENDADA']], hw: [
+      ['Recebe o pedido', 'E-mail', 'Alguém da equipe pede as vendas da semana.'],
+      ['Executa no ERP', 'ERP', 'Puxa as vendas de 7 dias e monta o relatório.'],
+      ['Entrega', 'E-mail', 'Envia o relatório para quem pediu, em minutos.'],
+      ['Vira rotina', 'Agenda', 'Passa a enviar sozinho, toda segunda às 8h.']] },
     { chn: 'WhatsApp · o agente começa', cta: 'avisar os seus clientes antes do problema', b: [
       ['act', 'Viu no ERP um boleto que vence amanhã', 'ERP', 'Conferindo vencimentos no ERP…'],
       ['out', 'Oi! Seu boleto vence amanhã. Quer que eu envie a segunda via?', 'WHATSAPP'],
       ['in', 'Quero, obrigado!', 'WHATSAPP'],
-      ['next', 'Se não houver pagamento, avisa a sua equipe.', 'AVISO AGENDADO']] }
+      ['next', 'Se não houver pagamento, avisa a sua equipe.', 'AVISO AGENDADO']], hw: [
+      ['Monitora o ERP', 'ERP', 'Confere os vencimentos e acha um para amanhã.'],
+      ['Avisa antes', 'WhatsApp', 'Puxa a conversa com o cliente, antes do atraso.'],
+      ['Resolve na hora', 'WhatsApp', 'O cliente aceita e recebe a 2ª via na hora.'],
+      ['Acompanha', 'Equipe', 'Sem pagamento, avisa a sua equipe sozinho.']] }
   ];
   // defence in layers (outer to inner) and what ARCSEC does in each; threats are illustrative
   LAY = [
@@ -409,7 +427,8 @@ export class JourneyEngine {
   isLand(W, H) {
     return H <= 500 && W > H;
   }
-  // The 3D objects (balloon, satellite, Cupola) need WebGL and full motion, on any screen size.
+  // The 3D objects (the satellite at Site, the balloon at Agente de IA, the Cupola) need WebGL and full motion, on any
+  // screen size.
   can3D() {
     return !this.reduce && !this.legacy;
   }
@@ -445,7 +464,7 @@ export class JourneyEngine {
   }
   // Where a station's 3D object goes off the wide layout, in viewport px: on an upright screen, under the text block
   // (and its tabs) down to the altitude pill; on a phone on its side, right of the text column. (Wide screens place
-  // each object on their own: satPlace, sitePlace, cupPlace.)
+  // each object on their own: satPlace, balloonPlace, cupPlace.)
   box3D(i, W, H) {
     if (this.isLand(W, H)) {
       const x0 = Math.max(W * 0.46, (this.tbR && this.tbR[i]) || 0) + 12;
@@ -556,7 +575,7 @@ export class JourneyEngine {
     const wide = this.isWide(W, H), short = H < 700, ov = this.ovP || {}, gut = this.gutR(W);
     const tbR = this.tbR || [0, 0, 0, 0, 0];
     if (wide) {
-      // (1 · Site has no panel: the balloon's phone shows the site, siteFrame)
+      // (1 · Site has no panel: the satellite's monitor shows the site, satFrame)
       // 2 · Cibersegurança: the sky belongs to the threats, so the panel sits on the planet, under the rim, and its
       // leader climbs to the defence layer in focus. Only when the screen is too short for that does it ride up over
       // the layers (never past the bottom edge).
@@ -572,7 +591,7 @@ export class JourneyEngine {
         this.place(this.p2, left, top, null);
         this.leader(ov['2'], nx, ny, lx, top);
       }
-      // 3 · Agente de IA: the agent is a satellite between the text and the panel, its systems ride nearby orbits
+      // 3 · Agente de IA: the balloon's phone shows the agent's chat (balloonFrame); without the 3D, the 2D satellite
       if (vis[3] > 0.001 && G.Rc > 0) this.placeAgent(G, W, H, short, tbR, ov);
       // 4 · Começar: the project panel on the right, above the planet's rim (inside the Cupola it steps aside)
       if (vis[4] > 0.001) {
@@ -587,7 +606,7 @@ export class JourneyEngine {
       this.ag = null;
     }
     // the Segurança leader gives way to the card's tracking lines while a threat is followed (bolide.js)
-    // (the agent's screen sits on the satellite itself and the site's on the balloon's phone: no leader for them)
+    // (the site's screen sits on the satellite itself and the agent's on the balloon's phone: no leader for them)
     for (let i = 2; i <= 4; i++) this.setO(ov[String(i)] && ov[String(i)].g, wide && i !== 3 ? vis[i] * (i === 2 ? 1 - (this.trkA || 0) : 1) : 0);
     // HUD
     const k = O[S.hold ? S.i : S.t < 0.5 ? S.i : S.j];
@@ -610,7 +629,7 @@ export class JourneyEngine {
       this.layT += dt;
       if (this.layT > 4.2) this.setLayer((this.lay + 1) % 3, false);
     }
-    // the site station tours the kinds of site by itself until the visitor picks one, on the live screen's own clock:
+    // the site station tours the kinds of site by itself until the visitor picks one, on the satellite's monitor's clock:
     // the next kind comes when a whole loop (load, scroll, tap, answer) has played (screen.js sets scrDone); the
     // timer is only a safety net for when no screen is drawn
     if (vis[1] > 0.95 && this.tyPicked < 0 && !this.state.intro && !this.reduce) {
@@ -662,12 +681,12 @@ export class JourneyEngine {
   drawFx(G, dt) {
     const cv = this.fxEl, ctx = this.fxCtx;
     if (!cv || !ctx || !G) return;
-    this.siteFrame(G, dt);
+    this.balloonFrame(G, dt);
     this.cupFrame(G, dt);
-    // the satellite's 3D is loaded while the visitor is at the station before it, so it does not swap in on screen
-    // (or right away, landing on the station from a link)
+    // the satellite's 3D loads with the first look at the Site station (or right away, landing on it from a link)
+    // (loaded early, while the hero rests, so it is ready to rise into view the first time)
     const vp = this.vis || [0, 0, 0, 0, 0];
-    if ((vp[this.ORD[this.POS[3] - 1]] > 0.3 || vp[3] > 0 || this.near3D(this.POS[3])) && this.can3D()) this.sat3DLoad(vp[3] > 0);
+    if (this.can3D() && (vp[1] > 0 || this.near3D(this.POS[1]) || (vp[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.sat3DLoad(vp[1] > 0);
     this.satFrame(G, dt);
     const vis = this.vis || [0, 0, 0, 0, 0];
     // (Começar draws nothing here: its sunrise is in the stage's shader)
@@ -704,7 +723,8 @@ export class JourneyEngine {
     }
     if (v3 >= 0.01) {
       this.agOn = true;
-      // (the satellite and its CRT are drawn by satFrame, also while the camera arrives at it and passes it)
+      // (the balloon and its phone, or the 2D satellite and its CRT, are drawn by balloonFrame and satFrame, also while
+      // the camera arrives at them and passes them)
     }
     ctx.globalAlpha = 1;
   }
@@ -717,59 +737,74 @@ export class JourneyEngine {
     if (!this.reduce) drawBolide(this, ctx, G, v, dt, Lg);
     ctx.globalAlpha = 1;
   }
-  // ---------------------------------------------------------------- agent station: one agent, one beam to the operation, one conversation at a time
+  // ---------------------------------------------------------------- the satellite: the site on its monitor (Site, in 3D), or the agent's CRT (Agente de IA, the 2D photo)
   // size of the satellite photo (Sentinel-6, 1600x999): nearly the whole screen height, never wider than the screen
   satSize(W, H) {
     const w = Math.min(W * 0.95, (H * 1.05) / 0.624);
     return { w: w, h: w * 0.624 };
   }
-  // Where the satellite sits and how big: low on the right, turned three-quarters, its panel (the agent's output)
-  // under the heading's line. glY is the 3D anchor (the body's centre), px the 3D satellite's span in px.
-  satPlace(W, H) {
-    if (!this.isWide(W, H)) return this.satPlace3(W, H);
+  // Where the satellite sits and how big. glY is the 3D anchor, px its size in px: the monitor's width (aim) or the
+  // satellite's span.
+  // The 3D one, at the Site station, is placed by its monitor (sat3d.js: aim): the site on it is what the visitor
+  // reads, so the monitor is about as large as a page can be and still leave the text column alone, right of it; the
+  // satellite around it is seen close, its wings running off the screen's sides.
+  // The 2D photo (Agente de IA, without the 3D) sits low on the right, turned three-quarters, its panel (the agent's
+  // output) under the heading's line.
+  satPlace(W, H, a3) {
+    if (a3) {
+      if (!this.isWide(W, H)) return this.satPlace3(W, H);
+      const left = ((this.tbR && this.tbR[1]) || W * 0.44) + 40;
+      const mon = Math.max(280, Math.min(560, (W - left - this.gutR(W)) * 0.72, H * 0.4 * 1.5));
+      // (the housing round the screen is wider than it: it stays clear of the text column)
+      const ax = Math.max(left + mon * 0.62, W * 0.68), ay = H * 0.5 + (this.hdrH || 64) * 0.4;
+      // (satH sets how far it travels coming and going: seen this close, its wings reach well past the screen)
+      return { satW: mon * 4, satH: H * 1.6, ax: ax, ay: ay, glY: ay, px: mon, aim: true };
+    }
     const b = this.satSize(W, H), ay = Math.max(H * 0.7, (this.h2B || 0) + b.h * 0.3);
     return { satW: b.w, satH: b.h, ax: W * 0.68, ay: ay, glY: ay - H * 0.14, px: b.w * 1.45 };
   }
-  // Off the wide layout (only in 3D: without it the card with the conversation stays) the satellite is seen as close
-  // as on a wide screen, centred on its monitor, the agent's terminal: in what the text and the abilities leave free
-  // (box3D), about as wide as on a wide screen (~200 px: crt.js writes ~22 columns, ~13 px type), so the body fills the
-  // width and the wings run off its sides. px is the monitor's width (sat3d.js places the satellite by it: aim).
+  // Off the wide layout the satellite is only in 3D (the 2D photo would be too small to read; the Agent station keeps
+  // its card instead). It is seen close, centred on its monitor in what the text and the kinds of site leave free
+  // (box3D): the monitor's housing (wider than its screen) about fills that room's width, so the body round it fills
+  // the width and the wings run off its sides; a little low in it, so the bus above it stays clear of the tabs.
   satPlace3(W, H) {
-    const b = this.box3D(3, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0, land = this.isLand(W, H);
-    const mon = Math.max(130, Math.min(250, bw * (land ? 0.42 : 0.56), bh / 1.45));
-    const ax = (b.x0 + b.x1) / 2, ay = (b.y0 + b.y1) / 2;
-    // (satH sets how far it travels coming and going: seen this close, its wings reach well past the screen)
+    const b = this.box3D(1, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0, land = this.isLand(W, H);
+    const mon = Math.max(150, Math.min(460, bw * (land ? 0.6 : 0.64), bh * 0.6 * 1.5));
+    const ax = (b.x0 + b.x1) / 2, ay = b.y0 + bh * (land ? 0.5 : 0.56);
     return { satW: mon * 4, satH: H * 1.6, ax: ax, ay: ay, glY: ay, px: mon, aim: true };
   }
-  // Agent station on wide screens: no card; the satellite (satFrame) and, per prototype, its panel or a console.
+  // Agent station on wide screens: no card; the balloon (balloonFrame), or without it the 2D satellite (satFrame).
   placeAgent(G, W, H, short, tbR, ov) {
-    const { satH: satH, ax: ax, ay: ay } = this.satPlace(W, H);
+    const { satH: satH, ax: ax, ay: ay } = this.satPlace(W, H, false);
     this.ag = { a: { x: ax, y: ay }, d: { x: ax, y: ay + satH * 0.45 }, sc: 1.5, fd: short ? 24 : 46, ld: short ? 19 : 23 };
   }
-  // The satellite (Sentinel-6, a NASA/JPL render; see .sat3d) is not part of a section, so it does not fade with them: it is
-  // always at its final size and place, and the scroll brings it into view like page content. Scroll position s:
-  // -1 at the end of the Segurança hold, 0 through the whole IA hold, +1 at the start of the Começar hold. Coming
-  // down from Segurança it rises in from below the frame the moment the page starts moving; going on to Começar it
-  // carries on upward and leaves through the top (and the reverse when scrolling up). Inside the hold it floats in
-  // orbit (floatSat) and its CRT types the agent's results (crt.js).
+  // The satellite is not part of a section, so it does not fade with them: it is always at its final size and place,
+  // and the scroll brings it into view like page content. Scroll position s: -1 at the end of the hold before its
+  // station, 0 through the whole hold, +1 at the start of the next one. It rises in from below the frame the moment the
+  // page starts moving towards it, and as the visitor goes on it carries on upward and leaves through the top (and
+  // the reverse when scrolling up). Inside the hold it floats.
+  // In 3D it is the Site station's, and its monitor shows the live site (screen.js, the desktop layout in a browser
+  // window). Without the 3D (no WebGL, reduced motion, or it failed to build) the Site station is its text column and
+  // the Agent station keeps the 2D photo (Sentinel-6, a NASA/JPL render; see .sat3d) on wide screens, its CRT typing
+  // the agent's results (crt.js).
   satFrame(G, dt) {
     const el = this.sat1;
     if (!el) return;
     const W = G.vw, H = G.vh, T = this.T;
-    // (off the wide layout, only the 3D satellite: the 2D photo would be too small to read; the card stays instead)
-    let on = (this.isWide(W, H) || (!!this.s3d && this.can3D())) && G.Rc > 0 && T.hs.length > 4;
-    // the card with the conversation steps aside for the 3D satellite (journey.css: off the wide layout, where the
-    // card is in the station's flow; on wide screens it is never shown), and the 2D photo too: from the start, while
-    // the 3D one is still on its way (want3D), so neither shows for a moment before it and flicks over to it
+    // the 3D satellite's layout from the start, while it is still on its way (want3D): the 2D photo stays out, so it
+    // never shows for a moment before it and flicks over to it
     const a3 = this.want3D(this.s3d, this.s3dFail) && !!this.satGl;
-    if (a3 !== this.agGone) {
-      this.agGone = a3;
-      if (this.rootEl) this.rootEl.classList.toggle('agent3d', a3);
-      if (this.sat1) this.sat1.classList.toggle('w3', a3);
+    if (a3 !== this.satGone) {
+      this.satGone = a3;
+      if (this.rootEl) this.rootEl.classList.toggle('site3d', a3);
+      el.classList.toggle('w3', a3);
     }
+    const q = this.POS[a3 ? 1 : 3];
+    // (the 2D photo only on the wide layout, in orbit; the 3D one once it is built)
+    let on = (a3 ? !!this.s3d : this.isWide(W, H) && G.Rc > 0) && T.hs.length > 4;
     let s = 0;
     if (on) {
-      const q = this.POS[3], ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q], b0 = T.he[q], b1 = T.hs[q + 1];
+      const ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q], b0 = T.he[q], b1 = T.hs[q + 1];
       if (ys < a1) s = -Math.min(1, (a1 - ys) / Math.max(1, a1 - a0));
       else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
       if (s <= -1 || s >= 1) on = false;
@@ -786,7 +821,7 @@ export class JourneyEngine {
     }
     if (el.style.visibility !== 'visible') el.style.visibility = 'visible';
     this.satOn = true;
-    const SP = this.satPlace(W, H), satW = SP.satW, satH = SP.satH, ax = SP.ax, ay = SP.ay;
+    const SP = this.satPlace(W, H, a3), satW = SP.satW, satH = SP.satH, ax = SP.ax, ay = SP.ay;
     // how far it travels: from just below the frame (s = -1) to just above it (s = +1), straight with the scroll,
     // so it shows up as soon as the page starts moving
     const e = s;
@@ -805,9 +840,8 @@ export class JourneyEngine {
     const v = this.satPrevY == null ? 0 : (this.ys - this.satPrevY) / Math.max(dt, 1e-3) / H;
     this.satPrevY = this.ys;
     this.satKick = (this.satKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.satKick || 0)) * Math.min(1, dt * 8);
-    this.sat3DLoad(true);
     const S3 = this.s3d, gl = this.satGl;
-    if (S3 && gl) {
+    if (a3 && S3) {
       // the GL canvas is the size of the screen and stays over it while the satellite travels (the satellite moves
       // inside the scene): it is never cut by the canvas's own edge, only by the screen's
       const pos = -ax + 'px', top = (-y).toFixed(1) + 'px';
@@ -819,102 +853,104 @@ export class JourneyEngine {
         gl.style.width = W + 'px';
         gl.style.height = H + 'px';
       }
-      const crt = drawCRT(this, dt, 1);
-      // (at rest on a fast screen it may skip a frame: see siteFrame and tick)
+      const scr = drawScreen(this, this.monCv, 'd', dt);
+      // (at rest on a fast screen it may skip a frame: the time and a pending screen upload wait for the next one; see
+      // tick)
       this.s3dDt = (this.s3dDt || 0) + dt;
-      this.s3dCrt = this.s3dCrt || crt;
+      this.s3dScr = this.s3dScr || scr;
       const key = W + '|' + H;
       if (!this.go3 && this.s3dK === key) return;
       this.s3dK = key;
       S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, SP.glY + (y - ay), SP.px, SP.aim);
-      S3.frame(this.s3dDt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, crt: this.s3dCrt });
+      S3.frame(this.s3dDt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, scr: this.s3dScr });
       this.s3dDt = 0;
-      this.s3dCrt = false;
+      this.s3dScr = false;
       return;
     }
+    if (a3) return;
     this.satTurn = { rz: s * 2, ry: 0 };
     this.floatSat(G, dt);
     drawCRT(this, dt, 1);
   }
-  // the 3D satellite (three.js, ~150 KB, and its model, prefetch3D) loads with WebGL and full motion (ahead3D, or when
-  // the satellite is near); until it is ready (or if it fails) the 2D photo stays on wide screens, the card elsewhere
+  // The 3D satellite (three.js, ~150 KB, and its model, prefetch3D) loads with WebGL and full motion (ahead3D, or with
+  // the first look at the Site station); until it is ready the station is its text column. If it fails, the Agent
+  // station gets its 2D photo back on wide screens.
   sat3DLoad(now) {
     if (this.s3dTried || !this.can3D() || !this.satGl || !(now || this.calm3D())) return this.s3dP;
     this.s3dTried = true;
-    // The screen's texture canvas is made at its final size and painted with the tube's dark: three.js sizes the
-    // texture's GPU storage on its first upload, so a canvas that grew afterwards (it used to be sized on the first
-    // drawCRT, which runs at 30 fps and could miss the satellite's first frame) left the screen black for good.
-    const off = document.createElement('canvas');
-    off._lw = 560;
-    off._lh = 388;
-    off.width = off._lw;
-    off.height = off._lh;
-    const oc = off.getContext('2d');
-    oc.fillStyle = '#030c06';
-    oc.fillRect(0, 0, off.width, off.height);
+    // The monitor's screen: the desktop layout (screen.js draws it 1100 wide) on a 3:2 screen, painted white like an
+    // empty page. It is made at its final size: three.js sizes the texture's GPU storage on its first upload, so a
+    // canvas that grew afterwards would leave the screen blank for good.
+    const mon = document.createElement('canvas');
+    mon.width = 1100;
+    mon.height = 734;
+    const mc = mon.getContext('2d');
+    mc.fillStyle = '#ffffff';
+    mc.fillRect(0, 0, mon.width, mon.height);
+    this.monCv = mon;
     // phones and tablets: a lighter shadow map (the sun's shadows are redrawn every frame)
     const lite = this.small();
     // (the model downloaded during the opening, if it was: prefetch3D; its bytes are let go once it is built)
     const glb = this.glbP || null;
     this.glbP = null;
     return (this.s3dP = import('./sat3d')
-      .then((m) => m.createSat3D(this.satGl, off, { shadow: lite ? 1024 : 2048, glb: glb, step: () => this.pause3D(3) }))
+      .then((m) => m.createSat3D(this.satGl, mon, { shadow: lite ? 1024 : 2048, glb: glb, mon: 1.25, step: () => this.pause3D(1) }))
       .then((o) => {
         if (this.dead) return o.dispose();
-        if (!this.crtCv2d) this.crtCv2d = this.crtCv;
-        this.crtCv = off;
         this.s3d = o;
         if (this.sat1) this.sat1.classList.add('gl');
-        this.in3D(this.satGl, 3);
+        this.in3D(this.satGl, 1);
       })
       .catch((err) => {
-        // back to the 2D photo (and the card)
+        // the Site station stays its text column; the Agent station gets the 2D photo back
         this.s3dFail = true;
         if (typeof console !== 'undefined') console.warn('[sat3d]', err && err.message ? err.message : err);
       }));
   }
-  // ---------------------------------------------------------------- site station: the balloon (site3d.js, screen.js)
-  // With WebGL and full motion, a weather balloon carries a phone whose screen is the live site; like the satellite it
-  // is outside the sections: at its place through the hold, coming up from below as the page arrives and leaving
-  // through the top as it goes on to Segurança (it rises on). Without them (no WebGL, reduced motion) the station is
-  // its text column and the list of kinds of site.
+  // ---------------------------------------------------------------- agent station: the balloon (site3d.js, chat.js)
+  // With WebGL and full motion, a weather balloon carries a phone whose screen is the agent's live chat; like the
+  // satellite it is outside the sections: at its place through the hold, coming up from below as the page arrives and
+  // leaving through the top as it goes on to Segurança (it rises on). Without them (no WebGL, reduced motion) the
+  // station keeps the card with the conversation (and, on wide screens, the 2D satellite: satFrame).
   // Where the phone hangs (its centre at rest, px) and how tall it is. Wide: right of the text column, large enough to
-  // read its screen (about half the screen's height). Elsewhere: low in what the text and the kinds of site leave free
+  // read its screen (about half the screen's height). Elsewhere: low in what the text and the abilities leave free
   // (box3D), so the parachute and the balloon rise above it, the balloon behind the text, under its veil.
-  sitePlace(W, H) {
+  balloonPlace(W, H) {
     if (this.isWide(W, H)) return { ax: W * 0.68, ay: H * 0.62, ph: Math.max(300, Math.min(480, H * 0.47)) };
-    const b = this.box3D(1, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0, land = this.isLand(W, H);
+    const b = this.box3D(3, W, H), bw = b.x1 - b.x0, bh = b.y1 - b.y0, land = this.isLand(W, H);
     const ph = Math.max(150, Math.min(480, bh * (land ? 0.94 : 0.9), bw * 1.2));
     return { ax: b.x0 + bw * (land ? 0.36 : 0.4), ay: b.y1 - ph * 0.5, ph: ph };
   }
-  siteFrame(G, dt) {
+  balloonFrame(G, dt) {
     const vis = this.vis || [0, 0, 0, 0, 0];
-    const W = G.vw, H = G.vh, T = this.T, ok = this.can3D();
+    const W = G.vw, H = G.vh, T = this.T, ok = this.can3D(), q = this.POS[3];
     let on = !!this.siteW && ok && T.hs.length > 4;
     let s = 0;
     if (on) {
-      const ys = this.ys, a0 = T.he[0], a1 = T.hs[1], b0 = T.he[1], b1 = T.hs[2];
+      const ys = this.ys, a0 = T.he[q - 1], a1 = T.hs[q], b0 = T.he[q], b1 = T.hs[q + 1];
       if (ys < a1) s = -Math.min(1, (a1 - ys) / Math.max(1, a1 - a0));
       else if (ys > b0) s = Math.min(1, (ys - b0) / Math.max(1, b1 - b0));
       if (s <= -1 || s >= 1) on = false;
     }
-    // the 3D loads with the first look at the station
-    // (loaded early, while the hero rests, so it is ready to rise into view the first time)
-    if (ok && (vis[1] > 0 || this.near3D(this.POS[1]) || (vis[0] > 0 && !this.state.intro && performance.now() - (this.mountT || 0) > 1500))) this.site3DLoad(vis[1] > 0);
+    // the 3D loads while the visitor is at the station before it, so it does not swap in on screen (or right away,
+    // landing on the station from a link)
+    if (ok && (vis[this.ORD[q - 1]] > 0.3 || vis[3] > 0 || this.near3D(q))) this.balloon3DLoad(vis[3] > 0);
     const S3 = on ? this.s3s : null;
     const show = !!S3;
-    if (show !== this.siteOn) {
-      this.siteOn = show;
+    if (show !== this.balloonOn) {
+      this.balloonOn = show;
       if (this.siteW) this.siteW.style.visibility = show ? 'visible' : 'hidden';
     }
-    // (the balloon is in: on an upright phone, a veil behind the title keeps it legible over the latex; journey.css)
+    // The card with the conversation steps aside for the balloon (journey.css: off the wide layout, where the card is
+    // in the station's flow; on wide screens it is never shown), from the start, while the balloon is still on its
+    // way (want3D). On an upright phone a veil behind the title keeps it legible over the latex.
     const gone = ok && this.want3D(this.s3s, this.s3sFail);
-    if (gone !== this.siteGone) {
-      this.siteGone = gone;
-      if (this.rootEl) this.rootEl.classList.toggle('site3d', gone);
+    if (gone !== this.balloonGone) {
+      this.balloonGone = gone;
+      if (this.rootEl) this.rootEl.classList.toggle('agent3d', gone);
     }
     if (!show) {
-      this.sitePrevY = null;
+      this.balloonPrevY = null;
       // (shown again, its first frame is always drawn)
       this.s3sK = null;
       return;
@@ -932,19 +968,19 @@ export class JourneyEngine {
     if (gl.style.transform) gl.style.transform = '';
     const travel = -s * H * 1.32;
     // scroll speed in screens per second (smoothed): a push the phone swings out
-    const v = this.sitePrevY == null ? 0 : (this.ys - this.sitePrevY) / Math.max(dt, 1e-3) / H;
-    this.sitePrevY = this.ys;
-    this.siteKick = (this.siteKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.siteKick || 0)) * Math.min(1, dt * 8);
-    const scr = drawScreen(this, this.phoneCv, 'm', dt);
+    const v = this.balloonPrevY == null ? 0 : (this.ys - this.balloonPrevY) / Math.max(dt, 1e-3) / H;
+    this.balloonPrevY = this.ys;
+    this.balloonKick = (this.balloonKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.balloonKick || 0)) * Math.min(1, dt * 8);
+    const scr = drawChat(this, this.phoneCv, dt);
     // (at rest on a fast screen it may skip a frame: the time and a pending screen upload wait for the next one; see tick)
     this.s3sDt = (this.s3sDt || 0) + dt;
     this.s3sScr = this.s3sScr || scr;
     const key = W + '|' + H;
     if (!this.go3 && this.s3sK === key) return;
     this.s3sK = key;
-    const P = this.sitePlace(W, H);
+    const P = this.balloonPlace(W, H);
     S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.ax, P.ay + travel, P.ph);
-    S3.frame(this.s3sDt, { mx: this.mx || 0, my: this.my || 0, kick: this.siteKick, scr: this.s3sScr });
+    S3.frame(this.s3sDt, { mx: this.mx || 0, my: this.my || 0, kick: this.balloonKick, scr: this.s3sScr });
     this.s3sDt = 0;
     this.s3sScr = false;
   }
@@ -1017,7 +1053,7 @@ export class JourneyEngine {
     this.cupPrevY = this.ys;
     this.cupKick = (this.cupKick || 0) + (Math.max(-4, Math.min(4, v)) - (this.cupKick || 0)) * Math.min(1, dt * 8);
     const page = drawChecklist(this, this.pageCv, dt), patch = drawPatch(this, this.patchCv);
-    // (at rest on a fast screen it may skip a frame: see siteFrame and tick)
+    // (at rest on a fast screen it may skip a frame: see balloonFrame and tick)
     this.c3dDt = (this.c3dDt || 0) + dt;
     this.c3dPg = this.c3dPg || page;
     this.c3dPt = this.c3dPt || patch;
@@ -1096,7 +1132,7 @@ export class JourneyEngine {
     if (this.state.intro && !(this.it0 && !this.skipping && performance.now() - this.it0 >= 4150)) return;
     this.a3 = true;
     const at = this.k >= 0 ? this.POS[this.k] : 0;
-    const objs = [[1, () => this.site3DLoad(true)], [3, () => this.sat3DLoad(true)]];
+    const objs = [[1, () => this.sat3DLoad(true)], [3, () => this.balloon3DLoad(true)]];
     if (this.comecarV === 'cupula') objs.push([4, () => this.cup3DLoad(true)]);
     objs.sort((a, b) => Math.abs(this.POS[a[0]] - at) - Math.abs(this.POS[b[0]] - at));
     (async () => {
@@ -1120,21 +1156,22 @@ export class JourneyEngine {
     });
   }
   // three.js (shared with the satellite's chunk) and the balloon load only with WebGL and full motion; until it is
-  // ready (or if it fails) the station is its text column
+  // ready (or if it fails) the Agent station keeps its card (and its 2D satellite on wide screens)
   // (each load returns its promise, settled when the object is in or has failed: ahead3D waits for it)
-  site3DLoad(now) {
+  balloon3DLoad(now) {
     if (this.s3sTried || !this.siteGl || !(now || this.calm3D())) return this.s3sP;
     this.s3sTried = true;
+    // the phone's screen: the chat at 390 x 844 (chat.js), drawn at 1.6x
     const ph = document.createElement('canvas');
     ph.width = 624;
     ph.height = 1350;
     this.phoneCv = ph;
     return (this.s3sP = import('./site3d')
-      .then((m) => m.createBalloon(this.siteGl, ph, { step: () => this.pause3D(1) }))
+      .then((m) => m.createBalloon(this.siteGl, ph, { step: () => this.pause3D(3) }))
       .then((o) => {
         if (this.dead) return o.dispose();
         this.s3s = o;
-        this.in3D(this.siteGl, 1);
+        this.in3D(this.siteGl, 3);
       })
       .catch((err) => {
         this.s3sFail = true;
@@ -1182,6 +1219,24 @@ export class JourneyEngine {
     const T = this.TK[i], K = { in: 'u', out: 'a', act: 't', next: 'n' };
     this.tkEv = this.buildEv(T);
     crtLine(this, 'hdr', T.chn);
+    chatReset(this, T.chn);
+    if (this.s3) {
+      const cap = this.s3.querySelector('.caps [data-tk="' + i + '"] .ct');
+      this.setText(this.s3, 'hk', '0' + (i + 1) + (cap ? ' · ' + cap.textContent : ''));
+      T.hw.forEach((h, n) => {
+        this.setText(this.s3, 'hw' + n + 't', h[0]);
+        this.setText(this.s3, 'hw' + n + 's', h[1]);
+        this.setText(this.s3, 'hw' + n + 'd', h[2]);
+      });
+    }
+    // a new conversation: its clock from zero, no step timed yet
+    this.hwT = [];
+    this.hwEnd = null;
+    if (this.s3) T.hw.forEach((h, n) => this.setText(this.s3, 'hw' + n + 'c', ''));
+    this.howClock();
+    // (no motion: no conversation plays, every step shows done)
+    if (this.reduce) this.howAt(T.hw.length - 1, 'ok');
+    else this.howAt(0, '');
     if (this.p3) {
       this.setText(this.p3, 'chn', T.chn);
       T.b.forEach((b, n) => {
@@ -1204,17 +1259,21 @@ export class JourneyEngine {
     };
     let t = 0;
     T.b.forEach((b, n) => {
+      // (beside the phone, each step lights up as its beat comes on the screen and takes its tick when it is done; a
+      // customer's message is done when the next beat begins)
       if (b[0] === 'in') {
         ev.push([t, () => this.beam('up', 0.8, b[2], false)]);
         ev.push([t + 0.8, () => {
           show(n);
-          crtLine(this, 'in', b[1]);
+          this.say('in', b[1]);
+          this.howAt(n, 'on');
         }]);
         t += 1.6;
       } else if (b[0] === 'act') {
         ev.push([t, () => {
           show(n);
-          crtLine(this, 'act', b[3]);
+          this.say('act', b[3]);
+          this.howAt(n, 'on');
           this.beam('down', 0.6, b[2], false);
         }]);
         ev.push([t + 0.6, () => this.beam('up', 0.6, b[2], false)]);
@@ -1222,24 +1281,32 @@ export class JourneyEngine {
           const el = this.qEl(n);
           if (el) el.classList.add('ok');
           this.setText(this.p3, 'm' + n, b[1]);
-          crtLine(this, 'ok', b[1]);
+          this.say('ok', b[1]);
+          this.howAt(n, 'ok');
         }]);
         t += 1.8;
       } else if (b[0] === 'out') {
-        ev.push([t, () => show(n, 'typ')]);
+        ev.push([t, () => {
+          show(n, 'typ');
+          chatLine(this, 'typ');
+          this.howAt(n, 'on');
+        }]);
         ev.push([t + 0.7, () => {
           const el = this.qEl(n);
           if (el) el.classList.remove('typ');
-          crtLine(this, 'out', b[1]);
+          this.say('out', b[1]);
+          this.howAt(n, 'ok');
           this.beam('down', 0.8, b[2], false);
         }]);
         t += 1.9;
       } else {
         ev.push([t, () => {
           show(n);
-          crtLine(this, 'next', b[1]);
+          this.say('next', b[1]);
+          this.howAt(n, 'on');
           this.beam('down', 0.9, b[2], true);
         }]);
+        ev.push([t + 1.1, () => this.howAt(n, 'ok')]);
         t += 1.8;
       }
     });
@@ -1247,6 +1314,34 @@ export class JourneyEngine {
       if (this.tkPicked < 0) this.setTask((this.tk + 1) % this.TK.length, false);
     }]);
     return ev;
+  }
+  // one beat of the conversation, on the screens that show it: the balloon's phone (chat.js) and the 2D satellite's CRT
+  say(kind, text) {
+    chatLine(this, kind, text);
+    crtLine(this, kind, text);
+  }
+  // The agent's telemetry beside the balloon's phone (.hw): the steps before n done, step n running ('on'), done ('ok')
+  // or still to come (''), the rest to come. Step n is the current one ('cur': the only one shown off the wide layout).
+  // A step that starts gets its mission time (T+, from the start of the conversation); the last one done stops the
+  // clock.
+  howAt(n, st) {
+    if (!this.hwL || (this.hwL[0] && !this.hwL[0].isConnected)) this.hwL = this.s3 ? Array.from(this.s3.querySelectorAll('.hw li')) : [];
+    this.hwL.forEach((li, j) => {
+      const c = j < n ? 'ok' : j === n ? (st ? st + ' cur' : 'cur') : '';
+      if (li.className !== c) li.className = c;
+    });
+    if (st && this.s3 && !(this.hwT && this.hwT[n])) {
+      (this.hwT = this.hwT || [])[n] = true;
+      this.setText(this.s3, 'hw' + n + 'c', this.howTime(this.tkT));
+    }
+    if (st === 'ok' && n === this.hwL.length - 1) this.hwEnd = Math.max(0, this.tkT);
+  }
+  howTime(s) {
+    return 'T+ ' + Math.max(0, s).toFixed(1).replace('.', ',') + ' s';
+  }
+  // the mission clock of the conversation, while it plays (runTask)
+  howClock() {
+    if (this.s3) this.setText(this.s3, 'hc', this.howTime(this.hwEnd != null ? this.hwEnd : this.tkT));
   }
   beam(dir, d, label, lit) {
     this.bm = { dir: dir, d: d, t: 0, lit: lit };
@@ -1262,6 +1357,7 @@ export class JourneyEngine {
       this.tkE += 1;
       f();
     }
+    if (this.balloonOn) this.howClock();
   }
   // ---------------------------------------------------------------- closing station: the visitor's project, step by step
   // the visitor's project, from what they picked along the way (or one item from each front)
@@ -1389,7 +1485,7 @@ export class JourneyEngine {
     this.tyT = 0;
     this.scrDone = false;
     if (user) this.tyPicked = i;
-    // the kinds of site in the text column (the live site on the balloon's phone follows this.ty: screen.js)
+    // the kinds of site in the text column (the live site on the satellite's monitor follows this.ty: screen.js)
     Array.from(s.querySelectorAll('[data-ty]')).forEach((el) => {
       const on = +el.getAttribute('data-ty') === i;
       if (el.getAttribute('role') === 'tab') el.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -2276,7 +2372,7 @@ export class JourneyEngine {
     const busy = this.legacy || this.ys !== this.yt || now - this.inT < 1500 || this.state.intro || !this.state.settled;
     // The 3D objects (balloon, satellite, Cupola) follow the display while anything moves; at rest, with only their own
     // slow float to show, they are drawn at most ~95 times a second: a 120/144 Hz screen draws them at 60/72 instead of
-    // twice as often for nothing (60 and 90 Hz: every frame, as before). See siteFrame, satFrame, cupFrame.
+    // twice as often for nothing (60 and 90 Hz: every frame, as before). See satFrame, balloonFrame, cupFrame.
     this.f3 = (this.f3 || 0) + dt;
     this.go3 = busy || this.f3 >= 0.0105;
     if (this.go3) this.f3 = 0;
@@ -2544,7 +2640,7 @@ export class JourneyEngine {
     });
     this.layers = null;
     if (this.sat1) this.sat1.classList.remove('gl', 'w3');
-    if (this.rootEl) this.rootEl.classList.remove('site3d', 'cupola');
+    if (this.rootEl) this.rootEl.classList.remove('site3d', 'agent3d', 'cupola');
   }
   // values the React markup binds to (everything else is driven imperatively, frame by frame)
   renderVals() {
