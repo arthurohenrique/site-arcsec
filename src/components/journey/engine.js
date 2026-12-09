@@ -1838,11 +1838,12 @@ export class JourneyEngine {
     const r = L.getBoundingClientRect(), o = this.introEl.getBoundingClientRect();
     this.logoBox = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
     this.iLetters = Array.from(L.querySelectorAll('.wl'));
-    this.iChars = Array.from(L.querySelectorAll('tspan'));
+    this.iChars = Array.from(L.querySelectorAll('.lt'));
     this.iMarkFill = Array.from(L.querySelectorAll('.lmf'));
     this.iMarkLine = Array.from(L.querySelectorAll('.lms'));
-    // letters are written as outlines and fill in on the way up (outlines alone turn to mush at header size)
-    this.iLetters.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; el.style.fillOpacity = '0'; });
+    // letters are written as outlines and fill in on the way up (outlines alone turn to mush at header size); the outline
+    // then fades, so the logo that lands is exactly the brand file's shape
+    this.iLetters.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; el.style.fillOpacity = '0'; el.style.strokeOpacity = '1'; });
     this.iMarkLine.forEach((el) => { el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1'; });
     this.iRest = this.heroCol ? Array.from(this.heroCol.children).filter((el) => el !== L) : [];
     this.iRest.forEach((el) => { el.style.opacity = '0'; el.style.transform = 'translateY(14px)'; });
@@ -1879,7 +1880,7 @@ export class JourneyEngine {
       L.style.transform = 'none';
       L.style.opacity = '1';
     }
-    (this.iLetters || []).forEach((el) => { el.style.strokeDashoffset = '0'; el.style.fillOpacity = '1'; });
+    (this.iLetters || []).forEach((el) => { el.style.strokeDashoffset = '0'; el.style.fillOpacity = '1'; el.style.strokeOpacity = '0'; });
     (this.iChars || []).forEach((el) => { el.setAttribute('opacity', '1'); });
     (this.iMarkFill || []).forEach((el) => { el.setAttribute('opacity', '1'); });
     (this.iMarkLine || []).forEach((el) => { el.setAttribute('opacity', '0'); });
@@ -1961,8 +1962,9 @@ export class JourneyEngine {
     const L = this.heroLogoEl, B = this.logoBox;
     if (L && B) {
       // written at the size the hero logo used to have, the wordmark centred, then into the header box
-      const wi = Math.min(Math.max(170, H * 0.25), 280, W * 0.6), g = wi / 801;
-      const sx = W / 2 - 517 * g, sy = H * 0.58 - 97 * g;
+      // (viewBox 804.78 × 188 of public/brand/arcsec-lockup-branco.svg; the wordmark spans x 235 to 803)
+      const wi = Math.min(Math.max(170, H * 0.25), 280, W * 0.6), g = wi / 804.78;
+      const sx = W / 2 - 519 * g, sy = H * 0.58 - 94 * g;
       const rise = ease(seg(2.55, 4.1));
       const dx = lerp(sx - B.x, 0, rise), dy = lerp(sy - B.y, 0, rise), k = lerp(wi / B.w, 1, rise);
       L.style.transform = 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px) scale(' + k.toFixed(4) + ')';
@@ -1971,6 +1973,7 @@ export class JourneyEngine {
         const a = 0.6 + i * 0.09;
         el.style.strokeDashoffset = (1 - ease(seg(a, a + 0.34))).toFixed(4);
         el.style.fillOpacity = ease(seg(3.2, 4.1)).toFixed(3);
+        el.style.strokeOpacity = (1 - ease(seg(3.4, 4.1))).toFixed(3);
       });
       this.iChars.forEach((el, i) => {
         const a = 0.6 + n * 0.09 + 0.15 + i * 0.05;
