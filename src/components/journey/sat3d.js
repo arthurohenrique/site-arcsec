@@ -365,10 +365,13 @@ export async function createSat3D(canvas, scrCanvas, opts) {
   // (the page is drawn larger than it is seen: mipmaps keep its fine type from shimmering); fed through RGBA8 (gl3d.js)
   const scrFeed = canvasFeed(renderer, scrCanvas, { mip: true, aniso: O.aniso || 8 });
   const screenTex = scrFeed.texture;
-  // (always sharp: the site is shown as it is, with no interference on the screen)
-  const scrMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false });
+  // (always sharp: the site is shown as it is, with no interference on the screen). It stands clear of the housing's
+  // face (at hd) by a share of the monitor's depth, inside the bezel's opening: a fixed hair's breadth was lost in the
+  // depth buffer at this scale and the housing showed through in shifting diagonal stripes (z-fighting); the polygon
+  // offset keeps it in front at any distance.
+  const scrMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scrMat);
-  screen.position.set(0, sy, hd + 0.001);
+  screen.position.set(0, sy, hd + hd * 0.04);
   panel.add(screen);
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshPhysicalMaterial({ color: 0x000000, metalness: 0, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.16, envMapIntensity: 1.6 }));
   glass.position.set(0, sy, hd + hd * 0.08);
@@ -390,8 +393,9 @@ export async function createSat3D(canvas, scrCanvas, opts) {
     panel.add(m);
     return m;
   });
-  const plateM = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.42, hw * 0.42 * (96 / 512)), new THREE.MeshStandardMaterial({ map: plate, roughness: 0.4, metalness: 0.7 }));
-  plateM.position.set(-hw / 2 + hw * 0.25, -hh / 2 + lip * 0.5, hd + 0.002);
+  const plateM = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.42, hw * 0.42 * (96 / 512)), new THREE.MeshStandardMaterial({ map: plate, roughness: 0.4, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  // (clear of the housing's face, as the screen)
+  plateM.position.set(-hw / 2 + hw * 0.25, -hh / 2 + lip * 0.5, hd + hd * 0.03);
   panel.add(plateM);
   // a little of the screen's light on the bezel and the housing
   const glow = new THREE.PointLight(0xe4ecff, 0.3, pw * 2.2);
