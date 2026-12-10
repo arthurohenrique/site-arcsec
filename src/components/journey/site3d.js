@@ -11,8 +11,9 @@ import { canvasFeed, envMap, prewarm, stepper } from './gl3d';
 // gentle value noise in time: sum of slow sines with incommensurate rates (never visibly loops)
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
 
-async function stage(canvas, fov, step) {
-  const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+// aa: antialiasing (off for integrated GPUs; quality.js)
+async function stage(canvas, fov, step, aa) {
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: aa !== false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -105,10 +106,10 @@ function roundRectGeo(w, h, r) {
 // those of a phone 1 tall.
 const B = { fov: 50, lean: 0.95, side: -0.55, lh: 0.42, lb: 0.45, R: 0.78, ps: 1.8 };
 
-// opts.step: awaited between the parts of the build (stepper, gl3d.js)
+// opts.step: awaited between the parts of the build (stepper, gl3d.js); opts.aa: antialiasing (default on)
 export async function createBalloon(canvas, phoneCanvas, opts) {
   const step = stepper(opts);
-  const S = await stage(canvas, B.fov, step);
+  const S = await stage(canvas, B.fov, step, opts && opts.aa);
   await step();
   const { scene } = S;
   const base = new THREE.Group();
@@ -146,7 +147,7 @@ export async function createBalloon(canvas, phoneCanvas, opts) {
   bandG.translate(0, 0, -(PD - 2 * BV) / 2);
   phone.add(new THREE.Mesh(bandG, titanium));
   // the agent's live chat, redrawn up to 30 times a second: fed through RGBA8 (gl3d.js)
-  const feed = canvasFeed(S.renderer, phoneCanvas, { mip: true, aniso: 8 });
+  const feed = canvasFeed(S.renderer, phoneCanvas, { mip: true, aniso: (opts && opts.aniso) || 8 });
   const tex = feed.texture;
   // the screen keeps the chat's 390 x 844; the black border round it is thin and even
   const sh = PH - 0.032, sw = sh * (390 / 844);

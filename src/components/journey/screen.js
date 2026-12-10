@@ -752,7 +752,8 @@ export function drawScreen(E, cv, mode, dt) {
   // reduced motion: the page as loaded, at the top, still
   if (E.reduce) st.t = 1.9;
   st.acc += dt;
-  if (st.acc < 1 / 30) return false;
+  // (at most E.scrHz a second: 30, fewer on weaker machines; quality.js)
+  if (st.acc < 1 / (E.scrHz || 30)) return false;
   st.acc = 0;
   const c = cv.getContext('2d');
   const LW = m ? 390 : 1100, k = cv.width / LW, LH = cv.height / k;

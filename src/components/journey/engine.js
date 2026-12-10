@@ -10,6 +10,8 @@ import { crtLine, drawCRT } from './crt';
 import { drawScreen, TOUR } from './screen';
 import { chatLine, chatReset, drawChat } from './chat';
 import { drawChecklist, drawPatch } from './checklist';
+import { buildWisps, drawAscent, seedCrystals, seedWisps } from './ascent';
+import { D3_FLOOR, detectLevel, forcedLevel, LEVELS, lower, ORDER, probeGpu, saveLevel, savedLevel } from './quality';
 
 export class JourneyEngine {
   constructor(onRender) {
@@ -34,19 +36,25 @@ export class JourneyEngine {
   // One trip, five stations. Each station keeps its identity (0 hero, 1 Site, 2 Segurança, 3 Agente de IA,
   // 4 Começar: the sections s0..s4, vis[], data-go, data-sec, the address's hash and the panels all use it), and the
   // trip visits them in ORD: position p shows station ORD[p]; POS is the inverse. The timeline, the camera poses (ST)
-  // and the rail are by position. Each station stays at its own altitude: the camera climbs to orbit for the agent,
-  // comes down into the atmosphere with the fireball, and climbs back to the station for Começar.
-  ORD = [0, 1, 3, 2, 4];
-  POS = [0, 1, 3, 2, 4];
-  // By position: a camera pose (L: tilt toward the cloud sea, aU: ascent, n: night), the altitude shown in the HUD
-  // and how long the page holds on it (in viewport heights).
+  // and the rail are by position. The trip only goes up: every scroll down takes the camera higher and the planet
+  // further away (the horizon sinks and curves, the cloud sea shrinks, the sky goes dark), never back down into the
+  // clouds. The agent's balloon climbs through the stratosphere, the site's satellite is in orbit, the fireballs are
+  // seen from above, burning in the thin band of air over the limb, and Começar watches the sunrise from higher still.
+  ORD = [0, 3, 1, 2, 4];
+  POS = [0, 2, 3, 1, 4];
+  // By position: a camera pose (L: tilt toward the cloud sea, null keeps the hero's; aU: ascent, past 1 the planet
+  // curves on as it gets further; n: night; y: how far the horizon has sunk, in viewport heights), the altitude shown
+  // in the HUD and how long the page holds on it (in viewport heights).
   ST = [
-    { L: 0, aU: 0, n: 0, alt: 11, ph: 'Nuvem', rail: 0, pill: 'Site', hold: 0.55 },
-    { L: 1, aU: 0, n: 0, alt: 11, ph: 'Nuvem', rail: 0, pill: 'Site', hold: 0.75 },
-    { L: 1, aU: 1, n: 0, alt: 400, ph: 'Órbita', rail: 1, pill: 'IA', hold: 0.75 },
-    { L: 1, aU: 0.55, n: 0, alt: 100, ph: 'Atmosfera', rail: 2, pill: 'Segurança', hold: 0.75 },
-    { L: 1, aU: 1, n: 0.74, alt: 400, ph: 'Noite', rail: 3, pill: 'Começar', hold: 0.8 }
+    { L: 0, aU: 0, n: 0, y: 0, alt: 11, ph: 'Nuvem', rail: 0, pill: 'IA', hold: 0.55 },
+    { L: null, aU: 0.28, n: 0, y: 0.035, alt: 35, ph: 'Estratosfera', rail: 0, pill: 'IA', hold: 0.75 },
+    { L: 0, aU: 1, n: 0, y: 0.045, alt: 400, ph: 'Órbita', rail: 1, pill: 'Site', hold: 0.75 },
+    { L: 0, aU: 1.08, n: 0, y: 0.06, alt: 550, ph: 'Órbita alta', rail: 2, pill: 'Segurança', hold: 0.75 },
+    { L: 0, aU: 1.15, n: 0.74, y: 0.065, alt: 800, ph: 'Noite', rail: 3, pill: 'Começar', hold: 0.8 }
   ];
+  // where the "you are here" mark of the altitude rail sits at each position (px from the rail's top): below the
+  // lowest station at the hero, then climbing past each station's mark (JourneyMarkup: the marks go up the rail)
+  RAIL_Y = [296, 262, 195.3, 128.7, 62];
   TR = 1.0;
   raf = 0;
   mx = 0;
@@ -118,6 +126,12 @@ export class JourneyEngine {
   ag = null;
   bm = null;
   bmA = 0;
+  // quality level (quality.js) and the 3D objects' pixel density, which the frame-rate watch (govern) lowers
+  Q = LEVELS.high;
+  d3 = 1.5;
+  scrHz = 30;
+  qFixed = false;
+  b3 = 0;
   bmL = '';
   bmLit = false;
   bmHold = 0;
@@ -263,6 +277,7 @@ export class JourneyEngine {
   rootRef = (el) => { this.rootEl = el; };
   cvRef = (el) => { this.cvEl = el; };
   fxRef = (el) => { this.fxEl = el; this.fxCtx = el && el.getContext ? el.getContext('2d') : null; };
+  ascRef = (el) => { this.ascEl = el; this.ascCtx = el && el.getContext ? el.getContext('2d') : null; };
   fbRef = (el) => { this.fbEl = el; this.fbImgs = el ? Array.from(el.querySelectorAll('img')) : []; };
   ovRef = (el) => {
     this.ovEl = el;
@@ -380,9 +395,11 @@ export class JourneyEngine {
       }
     }
     const a = this.ST[ia], b = this.ST[ib];
-    const La = ia === 0 ? this.heroL : a.L, Lb = ib === 0 ? this.heroL : b.L;
+    const La = ia === 0 || a.L == null ? this.heroL : a.L, Lb = ib === 0 || b.L == null ? this.heroL : b.L;
     const alt = Math.exp(Math.log(a.alt) + (Math.log(b.alt) - Math.log(a.alt)) * e);
-    return { S: S, e: e, L: La + (Lb - La) * e, aU: a.aU + (b.aU - a.aU) * e, n: a.n + (b.n - a.n) * e, alt: alt };
+    // (the position as a continuous number: 1.5 is halfway between the first station and the second)
+    const pc = ia + (ib - ia) * e;
+    return { S: S, e: e, L: La + (Lb - La) * e, aU: a.aU + (b.aU - a.aU) * e, n: a.n + (b.n - a.n) * e, y: (a.y || 0) + ((b.y || 0) - (a.y || 0)) * e, alt: alt, pc: pc };
   }
   geo(P, ys) {
     const vw = this.state.vw || 1440, vh = this.state.vh || 900;
@@ -397,7 +414,8 @@ export class JourneyEngine {
     const apexL = apex0 + (apexD - apex0) * P.L;
     return {
       vw: vw, vh: vh, s: s, p: p, a: a, n: n, L: P.L, apex0: apex0,
-      apex: apexL + (apexE - apexL) * a,
+      // (the climb sinks the horizon a little more at each station: the planet falls away under the camera)
+      apex: apexL + (apexE - apexL) * a + (P.y || 0) * vh,
       Rc: a > 0.001 ? 2.2 * vw / a : 0,
       c: 1 + 1.6 * a,
       cs: 1 + 4 * a,
@@ -622,6 +640,13 @@ export class JourneyEngine {
       if (a1) a1.textContent = alt;
       if (a2) a2.textContent = alt;
     }
+    // the rail's "you are here" mark climbs with the camera, continuously, between the stations' marks
+    const rk = Math.max(0, Math.min(this.RAIL_Y.length - 1, P.pc || 0)), r0 = Math.floor(rk), r1 = Math.min(this.RAIL_Y.length - 1, r0 + 1);
+    const ry = (this.RAIL_Y[r0] + (this.RAIL_Y[r1] - this.RAIL_Y[r0]) * (rk - r0)).toFixed(1) + 'px';
+    if (ry !== this.railY && this.railEl) {
+      this.railY = ry;
+      this.railEl.style.setProperty('--me', ry);
+    }
     this.vis = vis;
     // the security station tours its layers until the visitor picks one (not with reduced motion: nothing changes
     // by itself then)
@@ -710,7 +735,7 @@ export class JourneyEngine {
     }
     this.fxOn = true;
     this.fxClock += dt;
-    const W = G.vw, H = G.vh, D = Math.min(window.devicePixelRatio || 1, 1.5);
+    const W = G.vw, H = G.vh, D = Math.min(window.devicePixelRatio || 1, this.Q.fxD);
     if (cv.width !== Math.round(W * D) || cv.height !== Math.round(H * D)) {
       cv.width = Math.round(W * D);
       cv.height = Math.round(H * D);
@@ -727,6 +752,43 @@ export class JourneyEngine {
       // the camera arrives at them and passes them)
     }
     ctx.globalAlpha = 1;
+  }
+  // The climb in parallax (ascent.js): cloud wisps falling past the camera on the way up from the hero, and ice
+  // crystals streaking down while the page moves, up to orbit. Not with reduced motion nor in ?legacy. The wisps are
+  // cut from the stage's own cloud atlas once the opening is over (the image is in the browser's cache by then).
+  drawAsc(P, G, dt) {
+    const cv = this.ascEl, ctx = this.ascCtx;
+    if (!cv || !ctx || this.reduce || this.legacy) return;
+    if (!this.wispT && !this.state.intro) {
+      this.wispT = true;
+      if (this.Q.wisps > 0) this.loadImg('/journey/tufts.webp')
+        .then((im) => {
+          if (this.dead) return;
+          const S = buildWisps(im, this.SPR);
+          if (im && typeof im.close === 'function') im.close();
+          if (!S.length) return;
+          this.wisps = S;
+          this.wispL = seedWisps(this.Q.wisps, S.length);
+        })
+        .catch(() => { /* no wisps: the climb keeps its stage and crystals */ });
+      this.crys = seedCrystals(this.Q.crys);
+    }
+    // scroll speed (px/s, smoothed), from the camera's own position: it follows the scroll
+    const v = this.ascPrev == null || !(dt > 0) ? 0 : (this.ys - this.ascPrev) / dt;
+    this.ascPrev = this.ys;
+    this.ascV = (this.ascV || 0) + (v - (this.ascV || 0)) * Math.min(1, dt * 10);
+    const W = G.vw, H = G.vh, D = Math.min(window.devicePixelRatio || 1, 1.25, this.Q.fxD);
+    if (cv.width !== Math.round(W * D) || cv.height !== Math.round(H * D)) {
+      cv.width = Math.round(W * D);
+      cv.height = Math.round(H * D);
+    }
+    ctx.setTransform(D, 0, 0, D, 0, 0);
+    const on = drawAscent(this, ctx, G, P, this.ascV);
+    if (on) this.ascOn = true;
+    else if (this.ascOn) {
+      this.ascOn = false;
+      ctx.clearRect(0, 0, W, H);
+    }
   }
   // Segurança: threats as real fireballs (one at a time, or a volley per click), stopped at the altitude of a layer (bolide.js).
   // The three layers are lines on those arcs, with their names (drawLayers); with reduced motion only the lines stay.
@@ -861,7 +923,7 @@ export class JourneyEngine {
       const key = W + '|' + H;
       if (!this.go3 && this.s3dK === key) return;
       this.s3dK = key;
-      S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), ax, SP.glY + (y - ay), SP.px, SP.aim);
+      S3.setSize(W, H, this.dpr3(), ax, SP.glY + (y - ay), SP.px, SP.aim);
       S3.frame(this.s3dDt, { mx: this.mx || 0, my: this.my || 0, kick: this.satKick, scr: this.s3dScr });
       this.s3dDt = 0;
       this.s3dScr = false;
@@ -878,12 +940,14 @@ export class JourneyEngine {
   sat3DLoad(now) {
     if (this.s3dTried || !this.can3D() || !this.satGl || !(now || this.calm3D())) return this.s3dP;
     this.s3dTried = true;
+    this.b3++;
     // The monitor's screen: the desktop layout (screen.js draws it 1100 wide) on a 3:2 screen, painted white like an
     // empty page. It is made at its final size: three.js sizes the texture's GPU storage on its first upload, so a
     // canvas that grew afterwards would leave the screen blank for good.
     const mon = document.createElement('canvas');
-    mon.width = 1100;
-    mon.height = 734;
+    // (at the level's resolution: screen.js draws to the canvas's size)
+    mon.width = Math.round(1100 * this.Q.tex);
+    mon.height = Math.round(734 * this.Q.tex);
     const mc = mon.getContext('2d');
     mc.fillStyle = '#ffffff';
     mc.fillRect(0, 0, mon.width, mon.height);
@@ -894,9 +958,10 @@ export class JourneyEngine {
     const glb = this.glbP || null;
     this.glbP = null;
     return (this.s3dP = import('./sat3d')
-      .then((m) => m.createSat3D(this.satGl, mon, { shadow: lite ? 1024 : 2048, glb: glb, mon: 1.25, step: () => this.pause3D(1) }))
+      .then((m) => m.createSat3D(this.satGl, mon, { shadow: this.Q.shadow ? (lite ? 1024 : this.Q.shadow) : 0, aa: this.Q.aa, aniso: this.Q.aniso, glb: glb, mon: 1.25, step: () => this.pause3D(1) }))
       .then((o) => {
-        if (this.dead) return o.dispose();
+        // (given up while it was being built: it came too late, or the machine stepped down to no 3D)
+        if (this.dead || this.s3dFail) return o.dispose();
         this.s3d = o;
         if (this.sat1) this.sat1.classList.add('gl');
         this.in3D(this.satGl, 1);
@@ -905,7 +970,8 @@ export class JourneyEngine {
         // the Site station stays its text column; the Agent station gets the 2D photo back
         this.s3dFail = true;
         if (typeof console !== 'undefined') console.warn('[sat3d]', err && err.message ? err.message : err);
-      }));
+      })
+      .finally(() => { this.b3--; }));
   }
   // ---------------------------------------------------------------- agent station: the balloon (site3d.js, chat.js)
   // With WebGL and full motion, a weather balloon carries a phone whose screen is the agent's live chat; like the
@@ -979,7 +1045,7 @@ export class JourneyEngine {
     if (!this.go3 && this.s3sK === key) return;
     this.s3sK = key;
     const P = this.balloonPlace(W, H);
-    S3.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.ax, P.ay + travel, P.ph);
+    S3.setSize(W, H, this.dpr3(), P.ax, P.ay + travel, P.ph);
     S3.frame(this.s3sDt, { mx: this.mx || 0, my: this.my || 0, kick: this.balloonKick, scr: this.s3sScr });
     this.s3sDt = 0;
     this.s3sScr = false;
@@ -993,7 +1059,9 @@ export class JourneyEngine {
     if (this.isWide(W, H)) {
       // the central window is centred near where the sun comes up over the limb (0.9 of the width), so the sunrise is
       // framed by it; the clipboard floats between the text column and the window, overlapping only its left edge
-      const R = Math.min(H * 0.2, W * 0.13), wx = W * 0.82, wy = Math.min(H * 0.64, this.limbY(G, W * 0.9) - R * 0.05);
+      // (the limb a little over half the radius under the window's centre: the sun comes up in its lower half; the
+      // climb has sunk the horizon, so the window follows it down, within reason)
+      const R = Math.min(H * 0.2, W * 0.13), wx = W * 0.82, wy = Math.min(H * 0.72, this.limbY(G, W * 0.9) - R * 0.55);
       // (narrower screens: a smaller clipboard, so the window and its sunrise stay in view)
       const ch = Math.min(H * 0.54, 560, W * 0.36), cw = ch * 0.735;
       const cx = Math.min(Math.max((this.tbR && this.tbR[4]) || 0, W * 0.4) + 40 + cw / 2, wx - R - cw * 0.3);
@@ -1061,7 +1129,7 @@ export class JourneyEngine {
     if (!this.go3 && this.c3dK === key) return;
     this.c3dK = key;
     const P = this.cupPlace(G, W, H);
-    this.c3d.setSize(W, H, Math.min(window.devicePixelRatio || 1, 1.5), P.win, P.clip, enter);
+    this.c3d.setSize(W, H, this.dpr3(), P.win, P.clip, enter);
     const pen = this.pageCv._st && this.pageCv._st.pen;
     this.c3d.frame(this.c3dDt, { mx: this.mx || 0, my: this.my || 0, kick: this.cupKick, dawn: this.dawn, page: this.c3dPg, patch: this.c3dPt, pen: pen });
     this.c3dDt = 0;
@@ -1071,6 +1139,7 @@ export class JourneyEngine {
   cup3DLoad(now) {
     if (this.c3dTried || !this.cupGl || !(now || this.calm3D())) return this.c3dP;
     this.c3dTried = true;
+    this.b3++;
     // the pen's handwriting face (layout.tsx, --font-hand): asked for now, the page redraws once it is in
     try {
       const hf = window.getComputedStyle(document.documentElement).getPropertyValue('--font-hand').trim();
@@ -1079,16 +1148,16 @@ export class JourneyEngine {
       /* keep the italic fallback */
     }
     const pg = document.createElement('canvas');
-    pg.width = 720;
-    pg.height = 960;
+    pg.width = Math.round(720 * this.Q.tex);
+    pg.height = Math.round(960 * this.Q.tex);
     const pt = document.createElement('canvas');
-    pt.width = pt.height = 512;
+    pt.width = pt.height = Math.round(512 * this.Q.tex);
     this.pageCv = pg;
     this.patchCv = pt;
     return (this.c3dP = import('./cupola3d')
-      .then((m) => m.createCupola(this.cupGl, pg, pt, { step: () => this.pause3D(4) }))
+      .then((m) => m.createCupola(this.cupGl, pg, pt, { aa: this.Q.aa, aniso: this.Q.aniso, step: () => this.pause3D(4) }))
       .then((o) => {
-        if (this.dead) return o.dispose();
+        if (this.dead || this.c3dFail) return o.dispose();
         this.c3d = o;
         this.in3D(this.cupGl, 4);
       })
@@ -1096,7 +1165,8 @@ export class JourneyEngine {
         // back to the card
         this.c3dFail = true;
         if (typeof console !== 'undefined') console.warn('[cupola3d]', err && err.message ? err.message : err);
-      }));
+      })
+      .finally(() => { this.b3--; }));
   }
   // A 3D object is built (three.js's chunk, its WebGL context, its environment map, its model) while the page rests:
   // building it is a long task and a pause of the GPU, which in the middle of a scroll reads as a hitch. It still loads
@@ -1161,22 +1231,24 @@ export class JourneyEngine {
   balloon3DLoad(now) {
     if (this.s3sTried || !this.siteGl || !(now || this.calm3D())) return this.s3sP;
     this.s3sTried = true;
+    this.b3++;
     // the phone's screen: the chat at 390 x 844 (chat.js), drawn at 1.6x
     const ph = document.createElement('canvas');
-    ph.width = 624;
-    ph.height = 1350;
+    ph.width = Math.round(624 * this.Q.tex);
+    ph.height = Math.round(1350 * this.Q.tex);
     this.phoneCv = ph;
     return (this.s3sP = import('./site3d')
-      .then((m) => m.createBalloon(this.siteGl, ph, { step: () => this.pause3D(3) }))
+      .then((m) => m.createBalloon(this.siteGl, ph, { aa: this.Q.aa, aniso: this.Q.aniso, step: () => this.pause3D(3) }))
       .then((o) => {
-        if (this.dead) return o.dispose();
+        if (this.dead || this.s3sFail) return o.dispose();
         this.s3s = o;
         this.in3D(this.siteGl, 3);
       })
       .catch((err) => {
         this.s3sFail = true;
         if (typeof console !== 'undefined') console.warn('[site3d]', err && err.message ? err.message : err);
-      }));
+      })
+      .finally(() => { this.b3--; }));
   }
   // The satellite floats in orbit, the way things do up there: a very slow, steady drift and tumble (long, gentle
   // sines that never visibly loop) and a light lean toward the pointer that eases in with a lag of 1.4 s, like
@@ -1652,9 +1724,17 @@ export class JourneyEngine {
     if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'PageDown' || k === 'PageUp' || k === 'Home' || k === 'End' || k === ' ') this.stopGlide();
   };
   // when the scroll rests in the middle of a passage, finish it toward the station the visitor was heading to
+  // (?nosnap turns it off, to look at the middle of a passage while calibrating the climb)
+  noSnap = (() => {
+    try {
+      return /[?&]nosnap(=|&|$)/.test(window.location.search);
+    } catch (e) {
+      return false;
+    }
+  })();
   snapIdle = () => {
     this.snapT = 0;
-    if (this.anim || this.down || this.dead || !this.T || this.state.intro) return;
+    if (this.anim || this.down || this.dead || !this.T || this.state.intro || this.noSnap) return;
     const S = this.segAt(this.yt);
     if (S.hold) return;
     const fwd = this.dir >= 0 ? S.t > 0.2 : S.t > 0.8;
@@ -2374,12 +2454,14 @@ export class JourneyEngine {
     // slow float to show, they are drawn at most ~95 times a second: a 120/144 Hz screen draws them at 60/72 instead of
     // twice as often for nothing (60 and 90 Hz: every frame, as before). See satFrame, balloonFrame, cupFrame.
     this.f3 = (this.f3 || 0) + dt;
-    this.go3 = busy || this.f3 >= 0.0105;
+    // (and never above the level's own cap: 30 or 24 fps on the weakest machines, also while the page moves)
+    const per3 = Math.max(0.0105, 1 / this.Q.f3);
+    this.go3 = (busy && per3 <= 1 / 59) || this.f3 >= per3;
     if (this.go3) this.f3 = 0;
     if (live) {
       // The clouds alone drift a few px per second, so 30 fps is enough for them and halves the GPU work while the
       // visitor reads.
-      if (busy || now - this.drawT >= 29) {
+      if (busy || now - this.drawT >= (this.legacy ? 29 : this.Q.idle)) {
         this.drawStage(this.layers[0], this.legacy ? Math.min(window.devicePixelRatio || 1, 1.25) : this.RS[this.rsI], G);
         this.drawT = now;
         if (hud) hud.d++;
@@ -2395,7 +2477,10 @@ export class JourneyEngine {
     } else this.updateStills(P);
     this.updateScene(P, G, dt);
     this.lastG = G;
+    this.drawAsc(P, G, dt);
     this.drawFx(G, dt);
+    // weaker machines: the frame rate steers the quality
+    if (!this.legacy) this.govern(dt);
     // the 3D objects, prepared ahead (prefetch3D, ahead3D)
     if (live) {
       this.prefetch3D();
@@ -2403,6 +2488,96 @@ export class JourneyEngine {
     }
     if (hud && now - hud.t0 >= 500) this.hudShow(now);
   };
+
+  // ---------------------------------------------------------------- quality (quality.js)
+  // The level is set before anything is built: forced by ?q=, or the GPU's and the machine's guess, lowered by what
+  // this machine could do on an earlier visit. ?legacy keeps the old budget (high, not watched).
+  initQ() {
+    if (this.legacy) {
+      this.qFixed = true;
+      this.applyQ('high', false);
+      return;
+    }
+    const forced = forcedLevel();
+    this.gpuProbe = probeGpu();
+    this.qGuess = detectLevel(this.gpuProbe);
+    this.qFixed = !!forced;
+    this.applyQ(forced || lower(this.qGuess, savedLevel()), false);
+  }
+  applyQ(name, save) {
+    const Q = LEVELS[name] || LEVELS.high;
+    this.Q = Q;
+    this.d3 = Math.min(this.d3, Q.d3);
+    this.scrHz = Q.scr;
+    if (this.layers) {
+      this.rsMax = Math.min(this.rsMax, Q.rsTop);
+      this.rsI = Math.min(this.rsI, this.rsMax);
+    }
+    // (the parallax keeps its far wisps, the small ones, and fewer crystals)
+    if (this.wispL && this.wispL.length > Q.wisps) this.wispL = this.wispL.slice(0, Q.wisps);
+    if (this.crys && this.crys.length > Q.crys) this.crys = this.crys.slice(0, Q.crys);
+    // (the objects already built keep their antialiasing and their screens' resolution; everything else follows now)
+    if (save) saveLevel(name);
+    if (this.rootEl) this.rootEl.setAttribute('data-q', name);
+  }
+  // the 3D objects' pixel density: the screen's, never above the level's (and the watch's) cap
+  dpr3() {
+    return Math.min(window.devicePixelRatio || 1, this.d3);
+  }
+  // The frame-rate watch. Every 2 s of frames (not during the opening, a 3D build, or right after the page loads;
+  // a single long frame such as a tab switch is left out): slow when the average frame takes over 28 ms (under ~36
+  // fps) or a fifth of the frames take over 40 ms. While a 3D object is on screen, its density steps down first
+  // (1.5, 1.25, 1, 0.75, 0.5 of the CSS pixel); the stage steps its own scale down (pace). When both are at their
+  // floor and it is still slow twice more, the level steps down (high, mid, low, min: the 3D objects stay, only cheaper)
+  // and is remembered for this machine.
+  govern(dt) {
+    if (this.qFixed || this.dead) return;
+    const now = performance.now();
+    // (only a page the visitor is looking at counts: a hidden or unfocused one, or one behind other windows, is
+    // throttled by the browser and would pass for a slow machine, and the lower level would stick)
+    if (this.state.intro || now - (this.mountT || 0) < 4000 || this.b3 > 0 || !(dt > 0) || dt > 0.25 || document.hidden) return;
+    let seen = true;
+    try {
+      seen = document.hasFocus() && document.visibilityState === 'visible';
+    } catch (e) {
+      /* assume it is seen */
+    }
+    if (!seen) {
+      if (this.gov) this.gov.t = this.gov.n = this.gov.sum = this.gov.slow = 0;
+      return;
+    }
+    // (and only while the visitor is using it, scrolling or moving the pointer: that is when a slow frame is felt,
+    // and a page the browser slows down on its own, unseen behind something else, gets no input)
+    if (now - (this.inT || 0) > 2500) return;
+    const g = this.gov || (this.gov = { t: 0, n: 0, sum: 0, slow: 0, bad: 0 });
+    g.t += dt;
+    g.n++;
+    g.sum += dt;
+    if (dt > 0.04) g.slow++;
+    if (g.t < 2) return;
+    const avg = g.sum / g.n, bad = avg > 0.028 || g.slow / g.n > 0.2;
+    g.lastFps = Math.round(1 / avg);
+    g.t = g.n = g.sum = g.slow = 0;
+    if (!bad) {
+      g.bad = 0;
+      return;
+    }
+    const on3 = this.satOn || this.balloonOn || this.cupOn;
+    if (on3 && this.d3 > D3_FLOOR + 1e-3) {
+      this.d3 = Math.max(D3_FLOOR, Math.round((this.d3 - 0.25) * 100) / 100);
+      g.bad = 0;
+      return;
+    }
+    // (the stage is still stepping its own resolution down: give it the time)
+    if (this.layers && this.rsI > 0) return;
+    if (++g.bad < 2) return;
+    g.bad = 0;
+    const i = ORDER.indexOf(this.Q.name);
+    if (i < 0 || i >= ORDER.length - 1) return;
+    const next = ORDER[i + 1];
+    if (typeof console !== 'undefined') console.info('[qualidade] ' + this.Q.name + ' → ' + next + ' (' + g.lastFps + ' fps)');
+    this.applyQ(next, true);
+  }
 
   // ---------------------------------------------------------------- stage budget
   // Starting level from the GPU: software renderers start at the floor, integrated GPUs and small machines low,
@@ -2423,6 +2598,11 @@ export class JourneyEngine {
     const weak = /intel|uhd|iris|mali|adreno|powervr|videocore/i.test(r) || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
     this.gpu = r;
     this.rsI = Math.min(soft ? 0 : weak ? 2 : 4, this.rsMax);
+    // (and within the quality level: quality.js)
+    if (!this.legacy) {
+      this.rsMax = Math.min(this.rsMax, this.Q.rsTop);
+      this.rsI = Math.min(this.rsI, this.Q.rs, this.rsMax);
+    }
   }
   // Every 1.5 s, one step at most. With the GPU timer: keep the stage under half a vsync interval of GPU time
   // (room left for compositing and the rest of the machine) and climb only when the next level is predicted to fit
@@ -2523,6 +2703,7 @@ export class JourneyEngine {
       (this.bud.gms >= 0 ? '\nGPU palco ' + this.bud.gms.toFixed(1) + 'ms/quadro · ' + Math.round(this.bud.gms * sfps / 10) + '% ocupada' : '\nGPU palco: sem medição') +
       (this.legacy ? '' : '\nperdidos ' + Math.round(this.bud.miss * 100) + '% · vsync ' + Math.round(1 / this.bud.vs) + 'Hz') +
       (this.loadMs ? '\ncarga: ruído ' + Math.round(this.noiseMs) + 'ms · texturas ' + Math.round(this.loadMs.tex) + 'ms · shader ' + Math.round(this.loadMs.shader) + 'ms (' + this.loadMs.form + (this.loadMs.par ? ', paralelo' : '') + ')' : '') +
+      '\nqualidade ' + this.Q.name + (this.qFixed ? ' (fixa)' : '') + ' · 3D ' + this.dpr3().toFixed(2) + 'x até ' + this.Q.f3 + 'fps' + (this.gov && this.gov.lastFps ? ' · ' + this.gov.lastFps + 'fps' : '') +
       (this.gpu ? '\n' + this.gpu.replace(/^ANGLE \(|\)$/g, '').slice(0, 60) : '');
     h.f = 0;
     h.d = 0;
@@ -2575,6 +2756,7 @@ export class JourneyEngine {
       if (deep && !this.handT) this.jumpToHash();
       else if (!deep) this.startIntro(true);
     }, 400);
+    this.initQ();
     if (!this.reduce) this.startLive();
     this.raf = requestAnimationFrame(this.tick);
     if (!deep) this.startIntro();
@@ -2652,7 +2834,9 @@ export class JourneyEngine {
     return {
       trackH: Math.round(T.maxS + vh) + 'px',
       vhPx: vh + 'px',
-      im: { s0: im('hero'), s1: im('site'), s2: im('sec'), s3: im('ia'), s4: im('end') },
+      // (the stills follow the altitudes: the Site, now in orbit, takes the orbit still; the agent, over the clouds,
+      // the cloud sea's)
+      im: { s0: im('hero'), s1: im('ia'), s2: im('sec'), s3: im('site'), s4: im('end') },
       cvO: live ? '1' : '0',
       fbO: settled ? '0' : '1'
     };

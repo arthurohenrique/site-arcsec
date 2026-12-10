@@ -135,7 +135,7 @@ export function drawChecklist(E, cv, dt) {
   }
   if (st.drawn && t > end + 0.3) return false;
   st.acc = (st.acc || 0) + dt;
-  if (st.drawn && st.acc < 1 / 24) return false;
+  if (st.drawn && st.acc < 1 / Math.min(24, E.scrHz || 24)) return false;
   st.acc = 0;
   st.drawn = true;
   const c = cv.getContext('2d'), k = cv.width / 720, font = E.font || 'sans-serif';

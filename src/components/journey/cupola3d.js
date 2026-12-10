@@ -13,10 +13,12 @@ import { canvasFeed, envMap, prewarm, stepper } from './gl3d';
 const wander = (t, a, b, c) => Math.sin(t * a) * 0.6 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.1;
 const FOV = 40;
 
-// opts.step: awaited between the parts of the build (stepper, gl3d.js)
+// opts.step: awaited between the parts of the build (stepper, gl3d.js); opts.aa: antialiasing (default on);
+// opts.aniso: texture filtering of the checklist and the patch (default 8)
 export async function createCupola(canvas, pageCanvas, patchCanvas, opts) {
   const step = stepper(opts);
-  const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  const AN = (opts && opts.aniso) || 8;
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: !(opts && opts.aa === false), powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.setClearColor(0x000000, 0);
@@ -124,11 +126,11 @@ export async function createCupola(canvas, pageCanvas, patchCanvas, opts) {
 
   // ---- the clipboard: board, sheet (the checklist), clip, the patch on velcro, a pen on a cord
   // (the page is rewritten while the pen writes: fed through RGBA8, see gl3d.js; the patch changes once in a while)
-  const pageFeed = canvasFeed(renderer, pageCanvas, { mip: true, aniso: 8 });
+  const pageFeed = canvasFeed(renderer, pageCanvas, { mip: true, aniso: AN });
   const pageTex = pageFeed.texture;
   const patchTex = new THREE.CanvasTexture(patchCanvas);
   patchTex.colorSpace = THREE.SRGBColorSpace;
-  patchTex.anisotropy = 8;
+  patchTex.anisotropy = AN;
   const board = new THREE.Group();
   scene.add(board);
   const bw = 1.0, bh = 1.36;

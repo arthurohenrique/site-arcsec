@@ -25,6 +25,8 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
             <img data-st="4" src={v.im.s4} alt="" />
           </div>
           <canvas ref={r("cvRef")} className="cv" style={{ opacity: v.cvO }}></canvas>
+          {/* a subida em parallax: nuvens que passam para baixo e cristais de gelo (engine: drawAsc; ascent.js) */}
+          <canvas ref={r("ascRef")} className="fx asc"></canvas>
           <canvas ref={r("fxRef")} className="fx"></canvas>
           <svg ref={r("ovRef")} className="ov" fill="none">
             <g data-g="2">
@@ -104,8 +106,8 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
             </svg>
           </a>
           <nav className="nav" aria-label="Navegação principal">
-            <button type="button" className="nl" data-go="1">Site</button>
             <button type="button" className="nl" data-go="3">Agente de IA</button>
+            <button type="button" className="nl" data-go="1">Site</button>
             <button type="button" className="nl" data-go="2">Cibersegurança</button>
             {/* o diagnóstico só é oferecido no Começar: aqui fica só o caminho até lá */}
             <button type="button" className="nl" data-go="4">Começar</button>
@@ -123,27 +125,6 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               </h1>
               <p className="pp hp">A ARCSEC cria sites que performam, coloca agentes de IA para trabalhar pela sua empresa e protege a sua operação.</p>
               {/* só os textos: o diagnóstico é oferecido no Começar, ao fim da viagem */}
-            </div>
-          </section>
-          <section ref={r("s1Ref")} className="sec s1" data-sec="1" aria-labelledby="t1">
-            <div className="tb">
-              <span className="badge">
-                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="3" width="20" height="14" rx="2"></rect>
-                  <line x1="8" y1="21" x2="16" y2="21"></line>
-                  <line x1="12" y1="17" x2="12" y2="21"></line>
-                </svg>
-                Site
-              </span>
-              <h2 id="t1" className="h2">Seu site, sob medida e no ar.</h2>
-              <p className="pp">Rápido em qualquer tela, fácil de achar no Google e pronto para virar contato. Escolha um tipo e veja o seu tomar forma.</p>
-              <SiteTypeList />
-            </div>
-            <div className="also">
-              <span className="al">Também na nuvem</span>
-              <span className="c">Sistemas sob medida</span>
-              <span className="c">Hospedagem e backup</span>
-              <span className="c">Infraestrutura e suporte</span>
             </div>
           </section>
           <section ref={r("s3Ref")} className="sec s3" data-sec="3" aria-labelledby="t3">
@@ -298,9 +279,30 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
               </div>
             </div>
             <div className="also">
-              <span className="al">Também em órbita</span>
+              <span className="al">Também nesta altitude</span>
               <span className="c">Automação de processos</span>
               <span className="c">Integrações entre sistemas</span>
+            </div>
+          </section>
+          <section ref={r("s1Ref")} className="sec s1" data-sec="1" aria-labelledby="t1">
+            <div className="tb">
+              <span className="badge">
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                Site
+              </span>
+              <h2 id="t1" className="h2">Seu site, sob medida e no ar.</h2>
+              <p className="pp">Rápido em qualquer tela, fácil de achar no Google e pronto para virar contato. Escolha um tipo e veja o seu tomar forma.</p>
+              <SiteTypeList />
+            </div>
+            <div className="also">
+              <span className="al">Também em órbita</span>
+              <span className="c">Sistemas sob medida</span>
+              <span className="c">Hospedagem e backup</span>
+              <span className="c">Infraestrutura e suporte</span>
             </div>
           </section>
           <section ref={r("s2Ref")} className="sec s2" data-sec="2" aria-labelledby="t2">
@@ -451,26 +453,29 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
           <nav ref={r("railRef")} className="rail" aria-label="Camadas">
             <div className="rl-alt" data-k="alt">11 km</div>
             <div className="rl-ph" data-k="ph">Nuvem</div>
+            {/* um altímetro: a viagem sobe, então as estações sobem pelo trilho (a primeira embaixo, o Começar no alto),
+                e a marca "você está aqui" sobe com a câmera (engine: RAIL_Y) */}
             <div className="rl-tr"></div>
-            <button type="button" className="rl-m on" data-go="1" data-m="0" style={{ top: "62px" }}>
-              <span>Site</span>
-              <i></i>
-            </button>
-            <button type="button" className="rl-m" data-go="3" data-m="1" style={{ top: "128.7px" }}>
+            <div className="rl-me" aria-hidden="true"></div>
+            <button type="button" className="rl-m on" data-go="3" data-m="0" style={{ top: "262px" }}>
               <span>IA</span>
               <i></i>
             </button>
-            <button type="button" className="rl-m" data-go="2" data-m="2" style={{ top: "195.3px" }}>
+            <button type="button" className="rl-m" data-go="1" data-m="1" style={{ top: "195.3px" }}>
+              <span>Site</span>
+              <i></i>
+            </button>
+            <button type="button" className="rl-m" data-go="2" data-m="2" style={{ top: "128.7px" }}>
               <span>Segurança</span>
               <i></i>
             </button>
-            <button type="button" className="rl-m" data-go="4" data-m="3" style={{ top: "262px" }}>
+            <button type="button" className="rl-m" data-go="4" data-m="3" style={{ top: "62px" }}>
               <span>Começar</span>
               <i></i>
             </button>
           </nav>
           <div ref={r("pillRef")} className="pill" aria-hidden="true">
-            <span className="ph1" data-k="pl">Site</span>
+            <span className="ph1" data-k="pl">IA</span>
             <span className="al1" data-k="pa">11 km</span>
           </div>
         </div>

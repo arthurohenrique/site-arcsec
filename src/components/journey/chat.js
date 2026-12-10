@@ -119,7 +119,8 @@ export function drawChat(E, cv, dt) {
   const C = E.chat || (chatReset(E, ''), E.chat);
   C.t += dt;
   C.acc += dt;
-  if (C.acc < 1 / 30) return false;
+  // (at most E.scrHz a second: 30, fewer on weaker machines; quality.js)
+  if (C.acc < 1 / (E.scrHz || 30)) return false;
   const step = C.acc;
   C.acc = 0;
   const still = !!E.reduce, font = E.font || 'sans-serif', t = C.t;

@@ -11,9 +11,9 @@ const INITIAL: JourneyVals = {
   vhPx: '900px',
   im: {
     s0: '/journey/sb/hero_d.jpg',
-    s1: '/journey/sb/site_d.jpg',
+    s1: '/journey/sb/ia_d.jpg',
     s2: '/journey/sb/sec_d.jpg',
-    s3: '/journey/sb/ia_d.jpg',
+    s3: '/journey/sb/site_d.jpg',
     s4: '/journey/sb/end_d.jpg',
   },
   cvO: '0',
@@ -43,6 +43,8 @@ export default function Journey() {
       if (typeof attach === 'function') (attach as EngineRef)(els.current[key]);
     }
     engine.mount();
+    // (em desenvolvimento, o motor fica à mão no console: window.__journey; ex.: __journey.applyQ('low'))
+    if (process.env.NODE_ENV !== 'production') (window as unknown as { __journey?: unknown }).__journey = engine;
     return () => engine.unmount();
   }, []);
 

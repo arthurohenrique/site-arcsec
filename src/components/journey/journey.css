@@ -218,7 +218,10 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .rail{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:166px;height:300px;pointer-events:auto}
 .rl-alt{font-size:13px;font-weight:600;color:#fff;text-align:right;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
 .rl-ph{font-size:9px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,0.62);text-align:right;margin-top:2px}
-.rl-tr{position:absolute;right:11px;top:62px;height:200px;width:1px;background:rgba(255,255,255,0.2)}
+/* o trilho é um altímetro: o chão embaixo, o Começar no alto; o trecho já subido fica aceso (--me: engine, RAIL_Y) */
+.rl-tr{position:absolute;right:11px;top:62px;height:234px;width:1px;background:linear-gradient(to top,rgba(255,255,255,0),rgba(255,255,255,0.2) 30px)}
+.rl-tr::after{content:"";position:absolute;left:0;right:0;top:calc(var(--me,296px) - 62px);bottom:0;background:linear-gradient(to top,rgba(255,255,255,0),rgba(255,255,255,0.6) 30px)}
+.rl-me{position:absolute;right:5px;top:var(--me,296px);width:13px;height:2px;margin-top:-1px;border-radius:1px;background:#fff;box-shadow:0 0 8px rgba(220,232,255,0.9);pointer-events:none}
 .rl-m{position:absolute;right:0;display:flex;align-items:center;gap:10px;transform:translateY(-50%);white-space:nowrap;background:none;border:0;padding:4px 0;cursor:pointer}
 .rl-m span{font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,0.45);transition:color .3s ease}
 .rl-m i{display:block;width:7px;height:7px;margin-right:8px;border-radius:50%;border:1px solid rgba(255,255,255,0.5);background:#05070f;transition:all .3s ease}

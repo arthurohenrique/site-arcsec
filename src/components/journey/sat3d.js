@@ -1,8 +1,6 @@
 // Satélite 3D da estação Site (three.js): o modelo SSL-1300 do acervo NASA 3D Resources, iluminado pelo sol e pela
 // Terra, com um monitor embutido no corpo (carcaça anodizada, moldura usinada com parafusos, a tela com o site vivo de
-// screen.js numa janela de navegador, que de vez em quando sofre uma interferência: linhas rasgadas, cores separadas,
-// estática, a página em preto e branco por instantes e às vezes rolando como sem sincronismo; LEDs de
-// status e plaqueta), todo em geometria e canvas. O satélite vira o monitor
+// screen.js numa janela de navegador, sempre nítida; LEDs de status e plaqueta), todo em geometria e canvas. O satélite vira o monitor
 // quase de frente e flutua pouco: uma mola amortecida por eixo puxa a atitude para um alvo que vagueia devagar; o
 // ponteiro e a rolagem só o tocam de leve. Carregado sob demanda pelo motor (engine.js, satFrame); sem WebGL ou com
 // movimento reduzido a estação Site fica com a coluna de texto (e o Agente de IA com a imagem 2D do satélite).
@@ -149,21 +147,25 @@ void main() {
 }`;
 
 // scrCanvas: the monitor's screen (its size sets the screen's proportions)
-// opts.shadow: the sun's shadow map size (phones and tablets: 1024; it is redrawn every frame)
+// opts.shadow: the sun's shadow map size (phones and tablets: 1024; 0: no shadows, quality.js); opts.aniso: texture
+// filtering (default 8); opts.aa: antialiasing (default on)
 // opts.glb: the model's bytes already downloaded (a promise of an ArrayBuffer, or of null: then it is fetched here)
 // opts.mon: how much of the bus's front face the monitor takes (1: as the agent's terminal did; more: a larger screen)
 // opts.step: awaited between the parts of the build (stepper, gl3d.js)
 export async function createSat3D(canvas, scrCanvas, opts) {
   const O = opts || {};
   const step = stepper(O);
-  const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  // (opts.aa false: no antialiasing, for integrated GPUs; quality.js)
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: O.aa !== false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   // the sun's shadows: the bus shades the wings' roots, the antennas shade the bus
-  renderer.shadowMap.enabled = true;
+  // (opts.shadow 0: none; the 189k-triangle depth pass is the heaviest part of the satellite on an integrated GPU)
+  const SH = O.shadow !== 0;
+  renderer.shadowMap.enabled = SH;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await step();
   // reflections: space, the Earth and the sun (ENV_FRAG), so the foil and the cells reflect where they are
@@ -202,7 +204,7 @@ export async function createSat3D(canvas, scrCanvas, opts) {
   // the sun from the upper left and slightly in front; the Earth's blue light from below; a faint cool rim
   const SUN = new THREE.Vector3(-6, 5, 7).normalize();
   const sun = new THREE.DirectionalLight(0xfff4e2, 3.4);
-  sun.castShadow = true;
+  sun.castShadow = SH;
   sun.shadow.mapSize.set(O.shadow || 2048, O.shadow || 2048);
   sun.shadow.radius = 3;
   scene.add(sun);
@@ -311,7 +313,7 @@ export async function createSat3D(canvas, scrCanvas, opts) {
     c.height = h;
     draw(c.getContext('2d'), w, h);
     const tx = new THREE.CanvasTexture(c);
-    tx.anisotropy = 8;
+    tx.anisotropy = O.aniso || 8;
     return tx;
   };
   const plate = D(512, 96, (c, w, h) => {
@@ -361,51 +363,10 @@ export async function createSat3D(canvas, scrCanvas, opts) {
   panel.add(bezel);
   // the display and its glass
   // (the page is drawn larger than it is seen: mipmaps keep its fine type from shimmering); fed through RGBA8 (gl3d.js)
-  const scrFeed = canvasFeed(renderer, scrCanvas, { mip: true, aniso: 8 });
+  const scrFeed = canvasFeed(renderer, scrCanvas, { mip: true, aniso: O.aniso || 8 });
   const screenTex = scrFeed.texture;
-  // Interference, in the screen's shader (frame() drives it; see there): gG how broken the signal is (0: clean),
-  // gSeed the pattern of this instant, gMono black and white, gRoll the picture rolling up (sync lost), gBri its
-  // brightness. Bands of rows torn sideways with a fine jitter on every row, the colours slipping apart, a noisy
-  // tracking band, static and scanlines (in screen pixels: no moiré on the turned screen).
-  const GU = { gG: { value: 0 }, gSeed: { value: 0 }, gMono: { value: 0 }, gRoll: { value: 0 }, gBri: { value: 1 } };
+  // (always sharp: the site is shown as it is, with no interference on the screen)
   const scrMat = new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false });
-  scrMat.customProgramCacheKey = () => 'sat-screen';
-  scrMat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, GU);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-uniform float gG, gSeed, gMono, gRoll, gBri;
-float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
-      .replace('#include <map_fragment>', `#ifdef USE_MAP
-  vec2 gUv = vMapUv, gDx = dFdx(vMapUv), gDy = dFdy(vMapUv);
-  // sync lost: the picture rolls up and wraps round, a dark bar at the seam
-  if (gRoll > 0.0) gUv.y = fract(gUv.y - gRoll);
-  float gBar = step(0.0001, gRoll) * (1.0 - smoothstep(0.0, 0.025, abs(vMapUv.y - gRoll)));
-  // torn bands: some bands of rows slide sideways, each its own way; every row jitters a little
-  float gBh = 0.03 + 0.06 * gH(vec2(gSeed, 1.3));
-  float gBand = floor((vMapUv.y + gSeed * 0.137) / gBh);
-  float gTorn = step(0.7, gH(vec2(gBand, gSeed)));
-  float gShift = (gH(vec2(gBand, gSeed + 7.7)) - 0.5) * 0.18 * gTorn;
-  float gJit = (gH(vec2(floor(vMapUv.y * 260.0), gSeed + 2.0)) - 0.5) * 0.006;
-  gUv.x += (gShift + gJit) * gG;
-  // the colours slip apart, more in the torn bands (fetched with the screen's own gradients: no seams at the tears)
-  float gCa = (0.003 + 0.01 * gTorn) * gG;
-  vec4 gC = textureGrad(map, gUv, gDx, gDy);
-  gC.r = textureGrad(map, gUv + vec2(gCa, 0.0), gDx, gDy).r;
-  gC.b = textureGrad(map, gUv - vec2(gCa, 0.0), gDx, gDy).b;
-  // a tracking band of noise, static all over, scanlines
-  vec2 gPx = floor(gl_FragCoord.xy * 0.5);
-  float gTb = fract(gSeed * 0.618);
-  float gTrk = (1.0 - smoothstep(0.0, 0.035, abs(vMapUv.y - gTb))) * gG;
-  gC.rgb = mix(gC.rgb, vec3(gH(gPx + gSeed * 3.1)), gTrk * 0.75);
-  gC.rgb = mix(gC.rgb, vec3(gH(gPx + gSeed * 17.0)), 0.2 * gG);
-  gC.rgb *= 1.0 - 0.22 * gG * step(2.0, mod(floor(gl_FragCoord.y), 3.0));
-  // black and white, the brightness of the moment, the bar
-  gC.rgb = mix(gC.rgb, vec3(dot(gC.rgb, vec3(0.2126, 0.7152, 0.0722))), gMono);
-  gC.rgb *= gBri * (1.0 - 0.9 * gBar);
-  diffuseColor *= gC;
-#endif`);
-  };
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), scrMat);
   screen.position.set(0, sy, hd + 0.001);
   panel.add(screen);
@@ -495,12 +456,6 @@ float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   const shTexel = (sc.right - sc.left) / sun.shadow.mapSize.x;
   const shP = new THREE.Vector3(), shQ = new THREE.Quaternion();
   let shOk = false;
-  // Interference on the screen (the shader's GU): clean most of the time; every 3 to 7 seconds, at random, a burst of
-  // under half a second made of two to four hits. Each hit lasts a few hundredths of a second: the rows tear, the
-  // colours slip, static; most turn the page black and white, some dim it or flash it. Now and then the burst ends with
-  // the picture rolling up once, as a set losing its sync. Between hits, and after, the page is straight back in colour.
-  let gNext = 2 + Math.random() * 2.5, roll = null;
-  const hits = [];
 
   const api = {
     span: span,
@@ -552,35 +507,9 @@ float gH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       sun.position.copy(root.position).addScaledVector(SUN, span * 1.2);
       // the activity LED blinks: the site is serving
       leds[0].material.emissiveIntensity = Math.floor(t * 2.4) % 2 ? 1.9 : 0.3;
-      // interference: a new burst when it is due, then this instant's state for the shader
-      if (t >= gNext) {
-        hits.length = 0;
-        let s = t;
-        for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) {
-          const d = 0.03 + Math.random() * 0.06, r = Math.random();
-          hits.push({ a: s, b: s + d, g: 0.4 + Math.random() * 0.6, m: i === 0 || Math.random() < 0.7 ? 1 : 0, br: r < 0.2 ? 0.55 + Math.random() * 0.2 : r < 0.32 ? 1.2 : 1 });
-          s += d + 0.02 + Math.random() * 0.05;
-        }
-        roll = Math.random() < 0.3 ? { a: s - 0.04, d: 0.22 + Math.random() * 0.1 } : null;
-        gNext = s + 3 + Math.random() * 4;
-      }
-      let g = 0, mono = 0, bri = 1, rl = 0;
-      for (const h of hits) if (t >= h.a && t < h.b) { g = h.g; mono = h.m; bri = h.br; }
-      if (roll && t >= roll.a && t < roll.a + roll.d) {
-        const p = (t - roll.a) / roll.d;
-        rl = p * p * (3 - 2 * p);
-        g = Math.max(g, 0.35);
-        mono = 1;
-      }
-      GU.gG.value = g;
-      GU.gMono.value = mono;
-      GU.gBri.value = bri;
-      GU.gRoll.value = rl;
-      // (a new tear pattern about every 35 ms: the hits flicker instead of standing still)
-      GU.gSeed.value = (Math.floor(t * 28) % 997) * 0.731 + 0.37;
       // the page redraws at most 30 times a second: upload it only when it changed
       if (input.scr !== false) scrFeed.update();
-      if (!shOk || root.position.distanceTo(shP) > shTexel * 0.25 || root.quaternion.angleTo(shQ) > (shTexel * 0.25) / (span * 0.5)) {
+      if (SH && (!shOk || root.position.distanceTo(shP) > shTexel * 0.25 || root.quaternion.angleTo(shQ) > (shTexel * 0.25) / (span * 0.5))) {
         shP.copy(root.position);
         shQ.copy(root.quaternion);
         shOk = true;
