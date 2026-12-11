@@ -11,6 +11,7 @@ import { drawScreen, TOUR } from './screen';
 import { chatLine, chatReset, drawChat } from './chat';
 import { drawChecklist, drawPatch } from './checklist';
 import { buildWisps, drawAscent, seedCrystals, seedWisps } from './ascent';
+import { drawSun, sunVis } from './sun';
 import { D3_FLOOR, detectLevel, forcedLevel, LEVELS, lower, ORDER, probeGpu, saveLevel, savedLevel } from './quality';
 
 export class JourneyEngine {
@@ -278,6 +279,8 @@ export class JourneyEngine {
   cvRef = (el) => { this.cvEl = el; };
   fxRef = (el) => { this.fxEl = el; this.fxCtx = el && el.getContext ? el.getContext('2d') : null; };
   ascRef = (el) => { this.ascEl = el; this.ascCtx = el && el.getContext ? el.getContext('2d') : null; };
+  sunRef = (el) => { this.sunEl = el; this.sunCtx = el && el.getContext ? el.getContext('2d') : null; };
+  sunLensRef = (el) => { this.sunLensEl = el; this.sunLensCtx = el && el.getContext ? el.getContext('2d') : null; };
   fbRef = (el) => { this.fbEl = el; this.fbImgs = el ? Array.from(el.querySelectorAll('img')) : []; };
   ovRef = (el) => {
     this.ovEl = el;
@@ -594,20 +597,46 @@ export class JourneyEngine {
     const tbR = this.tbR || [0, 0, 0, 0, 0];
     if (wide) {
       // (1 · Site has no panel: the satellite's monitor shows the site, satFrame)
-      // 2 · Cibersegurança: the sky belongs to the threats, so the panel sits on the planet, under the rim, and its
-      // leader climbs to the defence layer in focus. Only when the screen is too short for that does it ride up over
-      // the layers (never past the bottom edge).
+      // 2 · Cibersegurança: the sky, the rim and the threats stay clear, so the panel sits in the text column, under
+      // the paragraph and above the "também nesta camada" strip; its leader runs from its right edge to the defence
+      // layer in focus. Only a screen too short for that puts it back on the planet, under the rim (never past the
+      // bottom edge).
       if (vis[2] > 0.001 && G.Rc > 0) {
         const Lg = this.layGeo(G);
         const nx = W * 0.83, ny = this.arcY(Lg, this.lay, nx);
-        const pw = (this.p2 && this.p2.offsetWidth) || 400, ph = (this.p2 && this.p2.offsetHeight) || 260;
-        const left = Math.max(tbR[2] + 16, Math.min(nx - 312, W - pw - gut));
-        const lx = Math.max(left + 16, Math.min(left + pw - 16, nx - 40));
-        // never over the "também nesta camada" strip when they share columns (1024 px: it runs under the panel)
-        const al = this.alsoR && this.alsoR[2], floor = al && al.r > left && al.l < left + pw ? al.t - 12 : H - 24;
-        const top = Math.max((this.hdrH || 64) + 10, Math.min(this.limbY(G, nx) + 34, floor - ph));
-        this.place(this.p2, left, top, null);
-        this.leader(ov['2'], nx, ny, lx, top);
+        const pw = (this.p2 && this.p2.offsetWidth) || 400;
+        let ph = (this.p2 && this.p2.offsetHeight) || 260;
+        const al = this.alsoR && this.alsoR[2];
+        const colL = (this.tbL && this.tbL[2]) || 0, colT = ((this.tbB && this.tbB[2]) || 0) + 28;
+        const colF = al ? al.t - 16 : H - 24;
+        // short of room in the column, the card goes compact (the three layers in a row, without their lines); it
+        // grows back once the full card fits again
+        if (this.p2 && colL > 0) {
+          const cmp = this.p2.classList.contains('cmp');
+          if (!cmp && colT + ph > colF) {
+            this.p2Full = ph;
+            this.p2.classList.add('cmp');
+            ph = this.p2.offsetHeight;
+          } else if (cmp && this.p2Full && colT + this.p2Full <= colF) {
+            this.p2.classList.remove('cmp');
+            ph = this.p2.offsetHeight;
+          }
+        }
+        if (colL > 0 && colT + ph <= colF) {
+          this.place(this.p2, colL, colT, null);
+          const ax = colL + pw, ay = colT + 30;
+          this.p2A = [ax - 40, colT, -1];
+          this.leader(ov['2'], nx, ny, ax, ay);
+        } else {
+          const left = Math.max(tbR[2] + 16, Math.min(nx - 312, W - pw - gut));
+          const lx = Math.max(left + 16, Math.min(left + pw - 16, nx - 40));
+          // never over the "também nesta camada" strip when they share columns (1024 px: it runs under the panel)
+          const floor = al && al.r > left && al.l < left + pw ? al.t - 12 : H - 24;
+          const top = Math.max((this.hdrH || 64) + 10, Math.min(this.limbY(G, nx) + 34, floor - ph));
+          this.place(this.p2, left, top, null);
+          this.p2A = [left + 34, top, 1];
+          this.leader(ov['2'], nx, ny, lx, top);
+        }
       }
       // 3 · Agente de IA: the balloon's phone shows the agent's chat (balloonFrame); without the 3D, the 2D satellite
       if (vis[3] > 0.001 && G.Rc > 0) this.placeAgent(G, W, H, short, tbR, ov);
@@ -619,6 +648,7 @@ export class JourneyEngine {
       }
     } else {
       this.unplace(this.p2);
+      if (this.p2) this.p2.classList.remove('cmp');
       this.unplace(this.p3);
       this.unplace(this.p4);
       this.ag = null;
@@ -789,6 +819,38 @@ export class JourneyEngine {
       this.ascOn = false;
       ctx.clearRect(0, 0, W, H);
     }
+  }
+  // The hero's sun (sun.js): its glow and disc behind the title, the lens reflections over it. Whole at the hero, gone a
+  // little into the climb; each canvas is cleared once when it goes. With reduced motion it stays still.
+  drawSunL(G, dt) {
+    const cv = this.sunEl, ctx = this.sunCtx, lv = this.sunLensEl, lc = this.sunLensCtx;
+    if (!cv || !ctx) return;
+    const vis = sunVis(this);
+    const W = G.vw, H = G.vh;
+    if (vis < 0.003) {
+      if (this.sunOn) {
+        this.sunOn = false;
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        if (lc) lc.clearRect(0, 0, lv.width, lv.height);
+      }
+      return;
+    }
+    this.sunOn = true;
+    if (!this.reduce) this.sunT = (this.sunT || 0) + dt;
+    const D = Math.min(window.devicePixelRatio || 1, 1.25, this.Q ? this.Q.fxD : 1);
+    for (const [c, g] of [[cv, ctx], [lv, lc]]) {
+      if (!c || !g) continue;
+      if (c.width !== Math.round(W * D) || c.height !== Math.round(H * D)) {
+        c.width = Math.round(W * D);
+        c.height = Math.round(H * D);
+      }
+      g.setTransform(D, 0, 0, D, 0, 0);
+      g.clearRect(0, 0, W, H);
+    }
+    // the hero's own horizon (its pose may tip the camera on short screens), to hold the sun to it as the climb sinks it
+    const key = W + 'x' + H + 'x' + this.heroL;
+    if (this.sunKey !== key) { this.sunKey = key; this.sunA0 = this.geo(this.pose(0), 0).apex; }
+    drawSun(this, ctx, lc, G, vis, this.sunT || 0, this.sunA0);
   }
   // Segurança: threats as real fireballs (one at a time, or a volley per click), stopped at the altitude of a layer (bolide.js).
   // The three layers are lines on those arcs, with their names (drawLayers); with reduced motion only the lines stay.
@@ -1669,6 +1731,10 @@ export class JourneyEngine {
       const tb = s && s.querySelector('.tb');
       return tb ? tb.offsetTop + tb.offsetHeight : 0;
     });
+    this.tbL = secs.map((s) => {
+      const tb = s && s.querySelector('.tb');
+      return tb ? tb.offsetLeft : 0;
+    });
     // the agent station places its satellite between the list of abilities and the panel, under the heading
     const tb3 = this.s3 && this.s3.querySelector('.tb'), caps = tb3 && tb3.querySelector('.caps'), h2 = tb3 && tb3.querySelector('.h2');
     this.capR = caps && caps.offsetWidth ? tb3.offsetLeft + caps.offsetLeft + caps.offsetWidth : 0;
@@ -2478,6 +2544,7 @@ export class JourneyEngine {
     this.updateScene(P, G, dt);
     this.lastG = G;
     this.drawAsc(P, G, dt);
+    this.drawSunL(G, dt);
     this.drawFx(G, dt);
     // weaker machines: the frame rate steers the quality
     if (!this.legacy) this.govern(dt);

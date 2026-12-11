@@ -25,6 +25,9 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
             <img data-st="4" src={v.im.s4} alt="" />
           </div>
           <canvas ref={r("cvRef")} className="cv" style={{ opacity: v.cvO }}></canvas>
+          {/* o sol da abertura (engine: drawSunL; sun.js): atrás do título; os reflexos da lente ficam na frente dele */}
+          <canvas ref={r("sunRef")} className="fx sun"></canvas>
+          <canvas ref={r("sunLensRef")} className="fx sun-lens"></canvas>
           {/* a subida em parallax: nuvens que passam para baixo e cristais de gelo (engine: drawAsc; ascent.js) */}
           <canvas ref={r("ascRef")} className="fx asc"></canvas>
           <canvas ref={r("fxRef")} className="fx"></canvas>
@@ -119,11 +122,10 @@ export function JourneyMarkup({ r, v }: { r: RefFor; v: JourneyVals }) {
             <div ref={r("heroColRef")} className="hcol">
               <h1 id="t0" className="h1">
                 {/* (o espaço antes da quebra: no celular a quebra some e as palavras não podem colar) */}
-                Sites, IA e segurança{" "}
+                Tecnologia que protege,{" "}
                 <br />
-                com uma só equipe.
+                IA que antecipa.
               </h1>
-              <p className="pp hp">A ARCSEC cria sites que performam, coloca agentes de IA para trabalhar pela sua empresa e protege a sua operação.</p>
               {/* só os textos: o diagnóstico é oferecido no Começar, ao fim da viagem */}
             </div>
           </section>

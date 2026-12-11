@@ -474,15 +474,16 @@ function track(E, S, G, L, sc, dt, ctx) {
     E.setText(p, 'td', desc);
   }
   if (!E.isWide(G.vw, G.vh)) return;
-  // the card's position is what place() last wrote (no layout read)
-  const k = (p._pk || '').split('|');
-  if (k.length < 2 || k[1] === '') return;
-  const ax = +k[0] + 34, ay = +k[1];
+  // where the lines leave the card: what the engine wrote when it placed it (no layout read). In the text column they
+  // leave near its top right corner and fan out to the left; on the planet, near its top left corner, to the right.
+  const A = E.p2A;
+  if (!A || (p._pk || '') === 'm') return;
+  const ax = A[0], ay = A[1], dx = 9 * A[2];
   ctx.globalCompositeOperation = 'source-over';
   ms.forEach((o, i) => {
     if (o.age <= 0.25) return;
     const a = sm(0.25, 0.7, o.age);
-    link(ctx, ax + i * 9, ay, o.x, o.y, a, now);
+    link(ctx, ax + i * dx, ay, o.x, o.y, a, now);
     if ((o.dens || 0) > 0.02) {
       ctx.strokeStyle = 'rgba(240,246,255,' + (0.75 * a).toFixed(3) + ')';
       ctx.lineWidth = 1;
@@ -491,6 +492,6 @@ function track(E, S, G, L, sc, dt, ctx) {
       ctx.stroke();
     }
   });
-  S.frags.forEach((f, i) => link(ctx, ax + (ms.length + i) * 9, ay, f.x, f.y, sm(0, 0.2, f.t), now));
+  S.frags.forEach((f, i) => link(ctx, ax + (ms.length + i) * dx, ay, f.x, f.y, sm(0, 0.2, f.t), now));
   if (hit && !m && !S.frags.length && hit.t < 1.4) link(ctx, ax, ay, hit.x, hit.y, 1 - sm(0.4, 1.4, hit.t), now);
 }

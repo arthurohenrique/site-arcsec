@@ -52,6 +52,8 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
    então só os filhos recebem clique. */
 .hcol{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;box-sizing:border-box;padding:84px 24px 64px;text-align:center;z-index:2;pointer-events:none}
 .hcol > *{pointer-events:auto}
+/* título da abertura no canto esquerdo, na mesma margem do logo do cabeçalho */
+.hcol{align-items:flex-start;text-align:left;padding-left:var(--mx);padding-right:var(--mx)}
 .hcol .hp{max-width:min(940px,100%);margin-top:clamp(16px,2.8vh,32px);font-size:clamp(18px,min(1.8vw,2.6vh),27px);line-height:1.5;text-wrap:balance}
 .ctas{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:30px}
 
@@ -142,6 +144,8 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .in input{flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:inherit;font-size:13px}
 .in input::placeholder{color:rgba(255,255,255,0.45)}
 .fx{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}
+/* reflexos da lente do sol da abertura: na frente do título (as seções ficam em z 5), somando luz */
+.fx.sun-lens{z-index:6;mix-blend-mode:screen}
 .s2{cursor:crosshair}
 .s2 .tb,.s2 .panel,.s2 .also{cursor:auto}
 .dfn{padding:16px 18px}
@@ -176,6 +180,9 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 @media (max-height: 700px){.trk{margin:6px 0 8px;padding-bottom:8px}.trk-t{font-size:15px}.trk-d{font-size:11.5px}.dfn .lay{padding:3px 0 3px 12px}.dfn .lay .ln{font-size:13px}.dfn .lay .ld{font-size:11.5px}}
 @media (max-width: 899px){.trk{margin:6px 0 8px;padding-bottom:8px}.trk-t{font-size:15px}.dfn .lay .ld,.dfn .lay.on .ld{display:none}.dfn .lays{flex-direction:row;gap:14px}.dfn .lay{padding:4px 0 4px 10px}}
 @media (prefers-reduced-motion: reduce){.trk[data-st="on"] .trk-t::before{animation:none}}
+/* Segurança em tela larga e baixa: na coluna de texto falta altura, então o card fica compacto (engine: .cmp) */
+.p2.cmp .trk{margin:6px 0 8px;padding-bottom:8px}.p2.cmp .trk-t{font-size:15px}
+.p2.cmp .lays{flex-direction:row;gap:14px}.p2.cmp .lay{padding:4px 0 4px 10px}.p2.cmp .lay .ld,.p2.cmp .lay.on .ld{display:none}
 .also{position:absolute;left:var(--mx);bottom:48px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;z-index:2;max-width:calc(100% - 2 * var(--mx))}
 .also .al{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,0.6);margin-right:4px;text-shadow:0 1px 8px rgba(2,3,10,0.9)}
 .also .c{padding:5px 12px;border-radius:9999px;background:rgba(11,15,33,0.55);border:1px solid rgba(255,255,255,0.16);color:rgba(255,255,255,0.86);font-size:12.5px;backdrop-filter:blur(6px);white-space:nowrap}
@@ -343,10 +350,6 @@ body{margin:0;background:#02030a;font-family:var(--font-poppins),sans-serif;-web
 .tk.on::before{display:none}
 .tk.on b,.tk.on .ct{color:#0b0f21}
 .cta{top:96px}
-}
-/* celular em pé: cada frente do título na sua linha */
-@media (max-width: 899px) and (orientation: portrait){
-.h1 br{display:none}
 }
 /* celular médio (até 900 px de altura, como os de 844): o painel do Começar, com título de 3 linhas e itens que quebram,
    invadia a faixa da pílula de altitude e o link "ou fale antes" ficava coberto; a nota sai, o botão e o link ficam */
